@@ -1,0 +1,1 @@
+This folder stores the 623-dimensional action data from H-GPT.

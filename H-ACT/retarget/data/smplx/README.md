@@ -1,0 +1,1 @@
+This folder stores intermediate SMPL-X motion sequences.
