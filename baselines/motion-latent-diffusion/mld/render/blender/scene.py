@@ -6,9 +6,9 @@ def setup_renderer(denoising=True, oldrender=True, accelerator="gpu", device=[0]
     bpy.context.scene.render.engine = "CYCLES"
     bpy.data.scenes[0].render.engine = "CYCLES"
     if accelerator.lower() == "gpu":
-        bpy.context.preferences.addons[
-            "cycles"
-        ].preferences.compute_device_type = "CUDA"
+        bpy.context.preferences.addons["cycles"].preferences.compute_device_type = (
+            "CUDA"
+        )
         bpy.context.scene.cycles.device = "GPU"
         i = 0
         bpy.context.preferences.addons["cycles"].preferences.get_devices()
@@ -55,7 +55,7 @@ def setup_scene(
         scene.render.resolution_x = 1280 * 2
         scene.render.resolution_y = 1024 * 2
 
-    scene.render.film_transparent= True
+    scene.render.film_transparent = True
     world = bpy.data.worlds["World"]
     world.use_nodes = True
     bg = world.node_tree.nodes["Background"]

@@ -9,6 +9,7 @@
 The matplotlib plotter implementation for all the primitive tasks (in our case: lines and
 dots)
 """
+
 from typing import Any, Callable, Dict, List
 
 import matplotlib.pyplot as plt

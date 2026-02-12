@@ -20,7 +20,7 @@ from models.gaussian_diffusion import (
     create_named_schedule_sampler,
     ModelMeanType,
     ModelVarType,
-    LossType
+    LossType,
 )
 
 from datasets import build_dataloader
@@ -33,20 +33,20 @@ class DDPMTrainer(object):
         self.device = args.device
         self.encoder = encoder
         self.diffusion_steps = args.diffusion_steps
-        sampler = 'uniform'
-        beta_scheduler = 'linear'
+        sampler = "uniform"
+        beta_scheduler = "linear"
         betas = get_named_beta_schedule(beta_scheduler, self.diffusion_steps)
         self.diffusion = GaussianDiffusion(
             betas=betas,
             model_mean_type=ModelMeanType.EPSILON,
             model_var_type=ModelVarType.FIXED_SMALL,
-            loss_type=LossType.MSE
+            loss_type=LossType.MSE,
         )
         self.sampler = create_named_schedule_sampler(sampler, self.diffusion)
         self.sampler_name = sampler
 
         if args.is_train:
-            self.mse_criterion = torch.nn.MSELoss(reduction='none')
+            self.mse_criterion = torch.nn.MSELoss(reduction="none")
         self.to(self.device)
 
     @staticmethod
@@ -72,25 +72,29 @@ class DDPMTrainer(object):
         self.motions = motions
         x_start = motions
         B, T = x_start.shape[:2]
-        cur_len = torch.LongTensor([min(T, m_len) for m_len in  m_lens]).to(self.device)
+        cur_len = torch.LongTensor([min(T, m_len) for m_len in m_lens]).to(self.device)
         t, _ = self.sampler.sample(B, x_start.device)
         output = self.diffusion.training_losses(
             model=self.encoder,
             x_start=x_start,
             t=t,
-            model_kwargs={"text": caption, "length": cur_len}
+            model_kwargs={"text": caption, "length": cur_len},
         )
 
-        self.real_noise = output['target']
-        self.fake_noise = output['pred']
+        self.real_noise = output["target"]
+        self.fake_noise = output["pred"]
         try:
-            self.src_mask = self.encoder.module.generate_src_mask(T, cur_len).to(x_start.device)
+            self.src_mask = self.encoder.module.generate_src_mask(T, cur_len).to(
+                x_start.device
+            )
         except:
-            self.src_mask = self.encoder.generate_src_mask(T, cur_len).to(x_start.device)
+            self.src_mask = self.encoder.generate_src_mask(T, cur_len).to(
+                x_start.device
+            )
 
     def generate_batch(self, caption, m_lens, dim_pose):
         xf_proj, xf_out = self.encoder.encode_text(caption, self.device)
-        
+
         B = len(caption)
         T = min(m_lens.max(), self.encoder.num_frames)
         output = self.diffusion.p_sample_loop(
@@ -98,14 +102,11 @@ class DDPMTrainer(object):
             (B, T, dim_pose),
             clip_denoised=False,
             progress=True,
-            model_kwargs={
-                'xf_proj': xf_proj,
-                'xf_out': xf_out,
-                'length': m_lens
-            })
+            model_kwargs={"xf_proj": xf_proj, "xf_out": xf_out, "length": m_lens},
+        )
         return output
 
-    def generate(self, caption, m_lens, dim_pose, batch_size=10240): # 1024
+    def generate(self, caption, m_lens, dim_pose, batch_size=10240):  # 1024
         N = len(caption)
         cur_idx = 0
         self.encoder.eval()
@@ -115,8 +116,8 @@ class DDPMTrainer(object):
                 batch_caption = caption[cur_idx:]
                 batch_m_lens = m_lens[cur_idx:]
             else:
-                batch_caption = caption[cur_idx: cur_idx + batch_size]
-                batch_m_lens = m_lens[cur_idx: cur_idx + batch_size]
+                batch_caption = caption[cur_idx : cur_idx + batch_size]
+                batch_m_lens = m_lens[cur_idx : cur_idx + batch_size]
             output = self.generate_batch(batch_caption, batch_m_lens, dim_pose)
             B = output.shape[0]
 
@@ -130,7 +131,7 @@ class DDPMTrainer(object):
         loss_mot_rec = (loss_mot_rec * self.src_mask).sum() / self.src_mask.sum()
         self.loss_mot_rec = loss_mot_rec
         loss_logs = OrderedDict({})
-        loss_logs['loss_mot_rec'] = self.loss_mot_rec.item()
+        loss_logs["loss_mot_rec"] = self.loss_mot_rec.item()
         return loss_logs
 
     def update(self):
@@ -155,23 +156,23 @@ class DDPMTrainer(object):
 
     def save(self, file_name, ep, total_it):
         state = {
-            'opt_encoder': self.opt_encoder.state_dict(),
-            'ep': ep,
-            'total_it': total_it
+            "opt_encoder": self.opt_encoder.state_dict(),
+            "ep": ep,
+            "total_it": total_it,
         }
         try:
-            state['encoder'] = self.encoder.module.state_dict()
+            state["encoder"] = self.encoder.module.state_dict()
         except:
-            state['encoder'] = self.encoder.state_dict()
+            state["encoder"] = self.encoder.state_dict()
         torch.save(state, file_name)
         return
 
     def load(self, model_dir):
         checkpoint = torch.load(model_dir, map_location=self.device)
         if self.opt.is_train:
-            self.opt_encoder.load_state_dict(checkpoint['opt_encoder'])
-        self.encoder.load_state_dict(checkpoint['encoder'], strict=True)
-        return checkpoint['ep'], checkpoint.get('total_it', 0)
+            self.opt_encoder.load_state_dict(checkpoint["opt_encoder"])
+        self.encoder.load_state_dict(checkpoint["encoder"], strict=True)
+        return checkpoint["ep"], checkpoint.get("total_it", 0)
 
     def train(self, train_dataset):
         rank, world_size = get_dist_info()
@@ -180,7 +181,7 @@ class DDPMTrainer(object):
         it = 0
         cur_epoch = 0
         if self.opt.is_continue:
-            model_dir = pjoin(self.opt.model_dir, 'latest.tar')
+            model_dir = pjoin(self.opt.model_dir, "latest.tar")
             cur_epoch, it = self.load(model_dir)
 
         start_time = time.time()
@@ -192,7 +193,8 @@ class DDPMTrainer(object):
             workers_per_gpu=4,
             shuffle=True,
             dist=self.opt.distributed,
-            num_gpus=len(self.opt.gpu_id))
+            num_gpus=len(self.opt.gpu_id),
+        )
 
         logs = OrderedDict()
         # print (f"===> Epoch Num: {self.opt.num_epochs}")
@@ -217,11 +219,14 @@ class DDPMTrainer(object):
                     print_current_loss(start_time, it, mean_loss, epoch, inner_iter=i)
 
                 if it % self.opt.save_latest == 0 and rank == 0:
-                    self.save(pjoin(self.opt.model_dir, 'latest.tar'), epoch, it)
+                    self.save(pjoin(self.opt.model_dir, "latest.tar"), epoch, it)
 
             if rank == 0:
-                self.save(pjoin(self.opt.model_dir, 'latest.tar'), epoch, it)
+                self.save(pjoin(self.opt.model_dir, "latest.tar"), epoch, it)
 
             if epoch % self.opt.save_every_e == 0 and rank == 0:
-                self.save(pjoin(self.opt.model_dir, 'ckpt_e%03d.tar'%(epoch)),
-                            epoch, total_it=it)
+                self.save(
+                    pjoin(self.opt.model_dir, "ckpt_e%03d.tar" % (epoch)),
+                    epoch,
+                    total_it=it,
+                )

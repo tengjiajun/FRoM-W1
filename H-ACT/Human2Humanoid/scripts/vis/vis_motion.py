@@ -9,6 +9,7 @@ license agreement from NVIDIA CORPORATION is strictly prohibited.
 
 Visualize motion library
 """
+
 import glob
 import os
 import sys
@@ -58,25 +59,30 @@ motion_file = "/home/wenli-car/humanoid_teleoperation/legged_gym/resources/motio
 # motion_file = "data/h1/amass_test.pkl"
 
 # parse arguments
-args = gymutil.parse_arguments(description="Joint monkey: Animate degree-of-freedom ranges",
-                               custom_parameters=[{
-                                   "name": "--asset_id",
-                                   "type": int,
-                                   "default": 0,
-                                   "help": "Asset id (0 - %d)" % (len(asset_descriptors) - 1)
-                               }, {
-                                   "name": "--speed_scale",
-                                   "type": float,
-                                   "default": 1.0,
-                                   "help": "Animation speed scale"
-                               }, {
-                                   "name": "--show_axis",
-                                   "action": "store_true",
-                                   "help": "Visualize DOF axis"
-                               }])
+args = gymutil.parse_arguments(
+    description="Joint monkey: Animate degree-of-freedom ranges",
+    custom_parameters=[
+        {
+            "name": "--asset_id",
+            "type": int,
+            "default": 0,
+            "help": "Asset id (0 - %d)" % (len(asset_descriptors) - 1),
+        },
+        {
+            "name": "--speed_scale",
+            "type": float,
+            "default": 1.0,
+            "help": "Animation speed scale",
+        },
+        {"name": "--show_axis", "action": "store_true", "help": "Visualize DOF axis"},
+    ],
+)
 
 if args.asset_id < 0 or args.asset_id >= len(asset_descriptors):
-    print("*** Invalid asset_id specified.  Valid range is 0 to %d" % (len(asset_descriptors) - 1))
+    print(
+        "*** Invalid asset_id specified.  Valid range is 0 to %d"
+        % (len(asset_descriptors) - 1)
+    )
     quit()
 
 # initialize gym
@@ -100,7 +106,9 @@ elif args.physics_engine == gymapi.SIM_PHYSX:
 if not args.use_gpu_pipeline:
     print("WARNING: Forcing CPU pipeline.")
 
-sim = gym.create_sim(args.compute_device_id, args.graphics_device_id, args.physics_engine, sim_params)
+sim = gym.create_sim(
+    args.compute_device_id, args.graphics_device_id, args.physics_engine, sim_params
+)
 if sim is None:
     print("*** Failed to create sim")
     quit()
@@ -169,13 +177,26 @@ for i in range(num_envs):
 gym.prepare_sim(sim)
 
 
+device = (
+    torch.device("cuda", index=0) if torch.cuda.is_available() else torch.device("cpu")
+)
 
-device = (torch.device("cuda", index=0) if torch.cuda.is_available() else torch.device("cpu"))
-
-motion_lib = MotionLibH1(motion_file=motion_file, device=device, masterfoot_conifg=None, fix_height=False, multi_thread=False, mjcf_file=h1_xml)
+motion_lib = MotionLibH1(
+    motion_file=motion_file,
+    device=device,
+    masterfoot_conifg=None,
+    fix_height=False,
+    multi_thread=False,
+    mjcf_file=h1_xml,
+)
 num_motions = 1300
 curr_start = 0
-motion_lib.load_motions(skeleton_trees=[sk_tree] * num_motions, gender_betas=[torch.zeros(17)] * num_motions, limb_weights=[np.zeros(10)] * num_motions, random_sample=False)
+motion_lib.load_motions(
+    skeleton_trees=[sk_tree] * num_motions,
+    gender_betas=[torch.zeros(17)] * num_motions,
+    limb_weights=[np.zeros(10)] * num_motions,
+    random_sample=False,
+)
 motion_keys = motion_lib.curr_motion_keys
 
 current_dof = 0
@@ -198,8 +219,6 @@ motion_id = 0
 motion_acc = set()
 
 
-
-
 env_ids = torch.arange(num_envs).int().to(args.sim_device)
 
 
@@ -212,10 +231,7 @@ sphere_asset = gym.create_sphere(sim, radius, sphere_params)
 
 num_spheres = 32
 init_positions = gymapi.Vec3(0.0, 0.0, 0.0)
-spacing = 0.
-
-
-
+spacing = 0.0
 
 
 while not gym.query_viewer_has_closed(viewer):
@@ -226,24 +242,57 @@ while not gym.query_viewer_has_closed(viewer):
     # motion_time = 0
     # import pdb; pdb.set_trace()
     # print(motion_id, motion_time)
-    motion_res = motion_lib.get_motion_state(torch.tensor([motion_id]).to(args.compute_device_id), torch.tensor([motion_time]).to(args.compute_device_id))
+    motion_res = motion_lib.get_motion_state(
+        torch.tensor([motion_id]).to(args.compute_device_id),
+        torch.tensor([motion_time]).to(args.compute_device_id),
+    )
 
-    root_pos, root_rot, dof_pos, root_vel, root_ang_vel, dof_vel, smpl_params, limb_weights, pose_aa, rb_pos, rb_rot, body_vel, body_ang_vel = \
-                motion_res["root_pos"], motion_res["root_rot"], motion_res["dof_pos"], motion_res["root_vel"], motion_res["root_ang_vel"], motion_res["dof_vel"], \
-                motion_res["motion_bodies"], motion_res["motion_limb_weights"], motion_res["motion_aa"], motion_res["rg_pos"], motion_res["rb_rot"], motion_res["body_vel"], motion_res["body_ang_vel"]
+    (
+        root_pos,
+        root_rot,
+        dof_pos,
+        root_vel,
+        root_ang_vel,
+        dof_vel,
+        smpl_params,
+        limb_weights,
+        pose_aa,
+        rb_pos,
+        rb_rot,
+        body_vel,
+        body_ang_vel,
+    ) = (
+        motion_res["root_pos"],
+        motion_res["root_rot"],
+        motion_res["dof_pos"],
+        motion_res["root_vel"],
+        motion_res["root_ang_vel"],
+        motion_res["dof_vel"],
+        motion_res["motion_bodies"],
+        motion_res["motion_limb_weights"],
+        motion_res["motion_aa"],
+        motion_res["rg_pos"],
+        motion_res["rb_rot"],
+        motion_res["body_vel"],
+        motion_res["body_ang_vel"],
+    )
     if args.show_axis:
         gym.clear_lines(viewer)
-        
+
     gym.clear_lines(viewer)
     gym.refresh_rigid_body_state_tensor(sim)
     # import pdb; pdb.set_trace()
     idx = 0
-    for pos_joint in rb_pos[0, 1:]: # idx 0 torso (duplicate with 11)
-        sphere_geom2 = gymutil.WireframeSphereGeometry(0.1, 4, 4, None, color=(1, 0.0, 0.0))
-        sphere_pose = gymapi.Transform(gymapi.Vec3(pos_joint[0], pos_joint[1], pos_joint[2]), r=None)
-        gymutil.draw_lines(sphere_geom2, gym, viewer, envs[0], sphere_pose) 
+    for pos_joint in rb_pos[0, 1:]:  # idx 0 torso (duplicate with 11)
+        sphere_geom2 = gymutil.WireframeSphereGeometry(
+            0.1, 4, 4, None, color=(1, 0.0, 0.0)
+        )
+        sphere_pose = gymapi.Transform(
+            gymapi.Vec3(pos_joint[0], pos_joint[1], pos_joint[2]), r=None
+        )
+        gymutil.draw_lines(sphere_geom2, gym, viewer, envs[0], sphere_pose)
     # import pdb; pdb.set_trace()
-        
+
     # out = motion_lib.mesh_parsers.forward_kinematics_batch(pose_aa, root_rot, root_pos)
     # import pdb; pdb.set_trace()
     #################### Heading invarance check: ####################
@@ -292,22 +341,37 @@ while not gym.query_viewer_has_closed(viewer):
     # dof_pos[:, 2] = dof_pos[:, 2] * -1
     # dof_pos = dof_pos.reshape(1, len(left_to_right_index) * 3)
     ###########################################################################
-    root_states = torch.cat([root_pos, root_rot, root_vel, root_ang_vel], dim=-1).repeat(num_envs, 1)
+    root_states = torch.cat(
+        [root_pos, root_rot, root_vel, root_ang_vel], dim=-1
+    ).repeat(num_envs, 1)
     # gym.set_actor_root_state_tensor(sim, gymtorch.unwrap_tensor(root_states))
-    gym.set_actor_root_state_tensor_indexed(sim, gymtorch.unwrap_tensor(root_states), gymtorch.unwrap_tensor(env_ids), len(env_ids))
+    gym.set_actor_root_state_tensor_indexed(
+        sim,
+        gymtorch.unwrap_tensor(root_states),
+        gymtorch.unwrap_tensor(env_ids),
+        len(env_ids),
+    )
 
     gym.refresh_actor_root_state_tensor(sim)
 
     # dof_pos = dof_pos.cpu().numpy()
     # dof_states['pos'] = dof_pos
     # speed = speeds[current_dof]
-    dof_state = torch.stack([dof_pos, torch.zeros_like(dof_pos)], dim=-1).squeeze().repeat(num_envs, 1)
-    gym.set_dof_state_tensor_indexed(sim, gymtorch.unwrap_tensor(dof_state), gymtorch.unwrap_tensor(env_ids), len(env_ids))
+    dof_state = (
+        torch.stack([dof_pos, torch.zeros_like(dof_pos)], dim=-1)
+        .squeeze()
+        .repeat(num_envs, 1)
+    )
+    gym.set_dof_state_tensor_indexed(
+        sim,
+        gymtorch.unwrap_tensor(dof_state),
+        gymtorch.unwrap_tensor(env_ids),
+        len(env_ids),
+    )
 
     gym.simulate(sim)
     gym.refresh_rigid_body_state_tensor(sim)
     gym.fetch_results(sim, True)
-    
 
     # print((rigidbody_state[None, ] - rigidbody_state[:, None]).sum().abs())
     # print((actor_root_state[None, ] - actor_root_state[:, None]).sum().abs())
@@ -328,10 +392,14 @@ while not gym.query_viewer_has_closed(viewer):
     for evt in gym.query_viewer_action_events(viewer):
         if evt.action == "previous" and evt.value > 0:
             motion_id = (motion_id - 1) % num_motions
-            print(f"Motion ID: {motion_id}. Motion length: {motion_len:.3f}. Motion Name: {motion_keys[motion_id]}")
+            print(
+                f"Motion ID: {motion_id}. Motion length: {motion_len:.3f}. Motion Name: {motion_keys[motion_id]}"
+            )
         elif evt.action == "next" and evt.value > 0:
             motion_id = (motion_id + 1) % num_motions
-            print(f"Motion ID: {motion_id}. Motion length: {motion_len:.3f}. Motion Name: {motion_keys[motion_id]}")
+            print(
+                f"Motion ID: {motion_id}. Motion length: {motion_len:.3f}. Motion Name: {motion_keys[motion_id]}"
+            )
         elif evt.action == "add" and evt.value > 0:
             motion_acc.add(motion_keys[motion_id])
             print(f"Adding motion {motion_keys[motion_id]}")
@@ -339,7 +407,13 @@ while not gym.query_viewer_has_closed(viewer):
             print(motion_acc)
         elif evt.action == "next_batch" and evt.value > 0:
             curr_start += num_motions
-            motion_lib.load_motions(skeleton_trees=[sk_tree] * num_motions, gender_betas=[torch.zeros(17)] * num_motions, limb_weights=[np.zeros(10)] * num_motions, random_sample=False, start_idx=curr_start)
+            motion_lib.load_motions(
+                skeleton_trees=[sk_tree] * num_motions,
+                gender_betas=[torch.zeros(17)] * num_motions,
+                limb_weights=[np.zeros(10)] * num_motions,
+                random_sample=False,
+                start_idx=curr_start,
+            )
             motion_keys = motion_lib.curr_motion_keys
             print(f"Next batch {curr_start}")
 

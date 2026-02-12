@@ -9,6 +9,7 @@ license agreement from NVIDIA CORPORATION is strictly prohibited.
 
 Visualize motion library
 """
+
 import glob
 import os
 import sys
@@ -46,32 +47,37 @@ class AssetDesc:
 
 masterfoot = False
 # masterfoot = True
- 
+
 
 asset_descriptors = [
     AssetDesc("resources/robots/h1/h1.xml", False),
 ]
 
 # parse arguments
-args = gymutil.parse_arguments(description="Joint monkey: Animate degree-of-freedom ranges",
-                               custom_parameters=[{
-                                   "name": "--asset_id",
-                                   "type": int,
-                                   "default": 0,
-                                   "help": "Asset id (0 - %d)" % (len(asset_descriptors) - 1)
-                               }, {
-                                   "name": "--speed_scale",
-                                   "type": float,
-                                   "default": 1.0,
-                                   "help": "Animation speed scale"
-                               }, {
-                                   "name": "--show_axis",
-                                   "action": "store_true",
-                                   "help": "Visualize DOF axis"
-                               }])
+args = gymutil.parse_arguments(
+    description="Joint monkey: Animate degree-of-freedom ranges",
+    custom_parameters=[
+        {
+            "name": "--asset_id",
+            "type": int,
+            "default": 0,
+            "help": "Asset id (0 - %d)" % (len(asset_descriptors) - 1),
+        },
+        {
+            "name": "--speed_scale",
+            "type": float,
+            "default": 1.0,
+            "help": "Animation speed scale",
+        },
+        {"name": "--show_axis", "action": "store_true", "help": "Visualize DOF axis"},
+    ],
+)
 
 if args.asset_id < 0 or args.asset_id >= len(asset_descriptors):
-    print("*** Invalid asset_id specified.  Valid range is 0 to %d" % (len(asset_descriptors) - 1))
+    print(
+        "*** Invalid asset_id specified.  Valid range is 0 to %d"
+        % (len(asset_descriptors) - 1)
+    )
     quit()
 
 # initialize gym
@@ -95,7 +101,9 @@ elif args.physics_engine == gymapi.SIM_PHYSX:
 if not args.use_gpu_pipeline:
     print("WARNING: Forcing CPU pipeline.")
 
-sim = gym.create_sim(args.compute_device_id, args.graphics_device_id, args.physics_engine, sim_params)
+sim = gym.create_sim(
+    args.compute_device_id, args.graphics_device_id, args.physics_engine, sim_params
+)
 if sim is None:
     print("*** Failed to create sim")
     quit()
@@ -162,13 +170,15 @@ for i in range(num_envs):
     gym.set_actor_dof_states(env, actor_handle, dof_states, gymapi.STATE_ALL)
 
 gym.prepare_sim(sim)
- 
+
 # motion_file = "data/amass_x/pkls/test.pkl"
 # motion_data = joblib.load(motion_file)
 # print(motion_keys)
 
 
-device = (torch.device("cuda", index=0) if torch.cuda.is_available() else torch.device("cpu"))
+device = (
+    torch.device("cuda", index=0) if torch.cuda.is_available() else torch.device("cpu")
+)
 
 # motion_lib = MotionLibSMPL(motion_file=motion_file, device=device, masterfoot_conifg=_masterfoot_config, multi_thread=False, smpl_type = "smplx")
 num_motions = 3
@@ -227,7 +237,7 @@ while not gym.query_viewer_has_closed(viewer):
     # root_pos_100, root_rot_100, dof_pos_100, root_vel_100, root_ang_vel_100, dof_vel_100, smpl_params_100, limb_weights_100, pose_aa_100, rb_pos_100, rb_rot_100, body_vel_100, body_ang_vel_100 = \
     #             motion_res_100["root_pos"], motion_res_100["root_rot"], motion_res_100["dof_pos"], motion_res_100["root_vel"], motion_res_100["root_ang_vel"], motion_res_100["dof_vel"], \
     #             motion_res_100["motion_bodies"], motion_res_100["motion_limb_weights"], motion_res_100["motion_aa"], motion_res_100["rg_pos"], motion_res_100["rb_rot"], motion_res_100["body_vel"], motion_res_100["body_ang_vel"]
-    # # 10 is the current, 100 is target. we need to change it's heading so load up another scirpt. 
+    # # 10 is the current, 100 is target. we need to change it's heading so load up another scirpt.
     # obs = compute_imitation_observations(root_pos_100, root_rot_100, rb_pos_100, rb_rot_100, body_vel_100, body_ang_vel_100, rb_pos_10, rb_rot_10, body_vel_10, body_ang_vel_10, 1, True)
     # # obs_im = compute_humanoid_observations_smpl_mmt_max(rb_pos_100, rb_rot_100, body_vel_100, body_ang_vel_100, smpl_params_100, limb_weights_100, True, False, True, True, True)
     # # obs_amp = build_amp_observations_smpl_mmt(
@@ -259,16 +269,27 @@ while not gym.query_viewer_has_closed(viewer):
     # dof_pos = dof_pos.reshape(1, len(left_to_right_index) * 3)
     ###########################################################################
     root_pos = torch.zeros((1, 3)).cuda()
-    root_pos[:, :] = dict_new['root_pos'][int(time_step/dt) % dict_new['root_pos'].shape[0]]
+    root_pos[:, :] = dict_new["root_pos"][
+        int(time_step / dt) % dict_new["root_pos"].shape[0]
+    ]
     root_pos[:, 2] += 0.2
     root_rot = torch.zeros((1, 4)).cuda()
-    root_rot[:, :] = dict_new['root_rot'][int(time_step/dt) % dict_new['root_rot'].shape[0]]
+    root_rot[:, :] = dict_new["root_rot"][
+        int(time_step / dt) % dict_new["root_rot"].shape[0]
+    ]
     root_vel = torch.zeros((1, 3)).cuda()
     root_ang_vel = torch.zeros((1, 3)).cuda()
-    
-    root_states = torch.cat([root_pos, root_rot, root_vel, root_ang_vel], dim=-1).repeat(num_envs, 1)
+
+    root_states = torch.cat(
+        [root_pos, root_rot, root_vel, root_ang_vel], dim=-1
+    ).repeat(num_envs, 1)
     gym.set_actor_root_state_tensor(sim, gymtorch.unwrap_tensor(root_states))
-    gym.set_actor_root_state_tensor_indexed(sim, gymtorch.unwrap_tensor(root_states), gymtorch.unwrap_tensor(env_ids), len(env_ids))
+    gym.set_actor_root_state_tensor_indexed(
+        sim,
+        gymtorch.unwrap_tensor(root_states),
+        gymtorch.unwrap_tensor(env_ids),
+        len(env_ids),
+    )
 
     gym.refresh_actor_root_state_tensor(sim)
 
@@ -277,15 +298,23 @@ while not gym.query_viewer_has_closed(viewer):
     # speed = speeds[current_dof]
 
     dof_pos = torch.zeros((1, 19)).cuda()
-    dof_pos[0, :] = dict_new['dof'][int(time_step/dt) % dict_new['dof'].shape[0]]
-    
-    dof_state = torch.stack([dof_pos, torch.zeros_like(dof_pos)], dim=-1).squeeze().repeat(num_envs, 1)
-    gym.set_dof_state_tensor_indexed(sim, gymtorch.unwrap_tensor(dof_state), gymtorch.unwrap_tensor(env_ids), len(env_ids))
+    dof_pos[0, :] = dict_new["dof"][int(time_step / dt) % dict_new["dof"].shape[0]]
+
+    dof_state = (
+        torch.stack([dof_pos, torch.zeros_like(dof_pos)], dim=-1)
+        .squeeze()
+        .repeat(num_envs, 1)
+    )
+    gym.set_dof_state_tensor_indexed(
+        sim,
+        gymtorch.unwrap_tensor(dof_state),
+        gymtorch.unwrap_tensor(env_ids),
+        len(env_ids),
+    )
 
     gym.simulate(sim)
     gym.refresh_rigid_body_state_tensor(sim)
     gym.fetch_results(sim, True)
-
 
     # update the viewer
     gym.step_graphics(sim)
@@ -301,10 +330,14 @@ while not gym.query_viewer_has_closed(viewer):
     for evt in gym.query_viewer_action_events(viewer):
         if evt.action == "previous" and evt.value > 0:
             motion_id = (motion_id - 1) % num_motions
-            print(f"Motion ID: {motion_id}. Motion length: {motion_len:.3f}. Motion Name: {motion_keys[motion_id]}")
+            print(
+                f"Motion ID: {motion_id}. Motion length: {motion_len:.3f}. Motion Name: {motion_keys[motion_id]}"
+            )
         elif evt.action == "next" and evt.value > 0:
             motion_id = (motion_id + 1) % num_motions
-            print(f"Motion ID: {motion_id}. Motion length: {motion_len:.3f}. Motion Name: {motion_keys[motion_id]}")
+            print(
+                f"Motion ID: {motion_id}. Motion length: {motion_len:.3f}. Motion Name: {motion_keys[motion_id]}"
+            )
         elif evt.action == "add" and evt.value > 0:
             motion_acc.add(motion_keys[motion_id])
             print(f"Adding motion {motion_keys[motion_id]}")
@@ -312,7 +345,13 @@ while not gym.query_viewer_has_closed(viewer):
             print(motion_acc)
         elif evt.action == "next_batch" and evt.value > 0:
             curr_start += num_motions
-            motion_lib.load_motions(skeleton_trees=[sk_tree] * num_motions, gender_betas=[torch.zeros(17)] * num_motions, limb_weights=[np.zeros(10)] * num_motions, random_sample=False, start_idx=curr_start)
+            motion_lib.load_motions(
+                skeleton_trees=[sk_tree] * num_motions,
+                gender_betas=[torch.zeros(17)] * num_motions,
+                limb_weights=[np.zeros(10)] * num_motions,
+                random_sample=False,
+                start_idx=curr_start,
+            )
             motion_keys = motion_lib.curr_motion_keys
             print(f"Next batch {curr_start}")
 

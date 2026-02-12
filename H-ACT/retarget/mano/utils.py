@@ -36,9 +36,9 @@ def to_tensor(array, dtype=torch.float32):
 
 
 def to_np(array, dtype=np.float32):
-    if 'scipy.sparse' in str(type(array)):
+    if "scipy.sparse" in str(type(array)):
         array = np.array(array.todense())
-    elif 'chumpy' in str(type(array)):
+    elif "chumpy" in str(type(array)):
         array = np.array(array)
     elif torch.is_tensor(array):
         array = array.detach().cpu().numpy()
@@ -49,8 +49,9 @@ def rot_mat_to_euler(rot_mats):
     # Calculates rotation matrix to euler angles
     # Careful for extreme cases of eular angles like [0.0, pi, 0.0]
 
-    sy = torch.sqrt(rot_mats[:, 0, 0] * rot_mats[:, 0, 0] +
-                    rot_mats[:, 1, 0] * rot_mats[:, 1, 0])
+    sy = torch.sqrt(
+        rot_mats[:, 0, 0] * rot_mats[:, 0, 0] + rot_mats[:, 1, 0] * rot_mats[:, 1, 0]
+    )
     return torch.atan2(-rot_mats[:, 2, 0], sy)
 
 
@@ -59,30 +60,32 @@ def rot_mat_to_euler(rot_mats):
 
 class Mesh(trimesh.Trimesh):
 
-    def __init__(self,
-                 filename=None,
-                 vertices=None,
-                 faces=None,
-                 vc=None,
-                 fc=None,
-                 vscale=None,
-                 radius=.002,
-                 process = False,
-                 visual = None,
-                 wireframe=False,
-                 smooth = False,
-                 **kwargs):
+    def __init__(
+        self,
+        filename=None,
+        vertices=None,
+        faces=None,
+        vc=None,
+        fc=None,
+        vscale=None,
+        radius=0.002,
+        process=False,
+        visual=None,
+        wireframe=False,
+        smooth=False,
+        **kwargs
+    ):
 
         self.wireframe = wireframe
         self.smooth = smooth
 
         if filename is not None:
-            mesh = trimesh.load(filename, process = process)
+            mesh = trimesh.load(filename, process=process)
             vertices = mesh.vertices
-            faces= mesh.faces
+            faces = mesh.faces
             visual = mesh.visual
         if vscale is not None:
-            vertices = vertices*vscale
+            vertices = vertices * vscale
 
         if faces is None:
             mesh = points2sphere(vertices, radius=radius)
@@ -90,24 +93,26 @@ class Mesh(trimesh.Trimesh):
             faces = mesh.faces
             visual = mesh.visual
 
-        super(Mesh, self).__init__(vertices=vertices, faces=faces, process=process, visual=visual)
+        super(Mesh, self).__init__(
+            vertices=vertices, faces=faces, process=process, visual=visual
+        )
 
         if vc is not None:
             self.set_vertex_colors(vc)
         if fc is not None:
             self.set_face_colors(fc)
 
-    def rotate_vertices(self,rxyz):
+    def rotate_vertices(self, rxyz):
         visual = self.visual
-        self.vertices[:] = np.array(self.vertices@rxyz.T)
+        self.vertices[:] = np.array(self.vertices @ rxyz.T)
         self.visual = visual
         return self
 
-    def colors_like(self,color, array, ids):
+    def colors_like(self, color, array, ids):
 
         color = np.array(color)
 
-        if color.max() <= 1.:
+        if color.max() <= 1.0:
             color = color * 255
         color = color.astype(np.int8)
 
@@ -122,7 +127,7 @@ class Mesh(trimesh.Trimesh):
 
         return new_color
 
-    def set_vertex_colors(self,vc, vertex_ids = None):
+    def set_vertex_colors(self, vc, vertex_ids=None):
 
         all_ids = np.arange(self.vertices.shape[0])
         if vertex_ids is None:
@@ -132,7 +137,7 @@ class Mesh(trimesh.Trimesh):
         new_vc = self.colors_like(vc, self.visual.vertex_colors, vertex_ids)
         self.visual.vertex_colors[:] = new_vc
 
-    def set_face_colors(self,fc, face_ids = None):
+    def set_face_colors(self, fc, face_ids=None):
 
         if face_ids is None:
             face_ids = np.arange(self.faces.shape[0])
@@ -144,14 +149,15 @@ class Mesh(trimesh.Trimesh):
     def concatenate_meshes(meshes):
         return trimesh.util.concatenate(meshes)
 
-def points2sphere(points, radius = .001, vc = [0., 0., 1.], count = [5,5]):
 
-    points = points.reshape(-1,3)
+def points2sphere(points, radius=0.001, vc=[0.0, 0.0, 1.0], count=[5, 5]):
+
+    points = points.reshape(-1, 3)
     n_points = points.shape[0]
 
     spheres = []
     for p in range(n_points):
-        sphs = trimesh.creation.uv_sphere(radius=radius, count = count)
+        sphs = trimesh.creation.uv_sphere(radius=radius, count=count)
         sphs.apply_translation(points[p])
         sphs = Mesh(vertices=sphs.vertices, faces=sphs.faces, vc=vc)
 
@@ -160,17 +166,18 @@ def points2sphere(points, radius = .001, vc = [0., 0., 1.], count = [5,5]):
     spheres = Mesh.concatenate_meshes(spheres)
     return spheres
 
+
 colors = {
-    'pink': [1.00, 0.75, 0.80],
-    'skin': [0.96, 0.75, 0.69],
-    'purple': [0.63, 0.13, 0.94],
-    'red': [1.0, 0.0, 0.0],
-    'green': [.0, 1., .0],
-    'yellow': [1., 1., 0],
-    'brown': [1.00, 0.25, 0.25],
-    'blue': [.0, .0, 1.],
-    'white': [1., 1., 1.],
-    'orange': [1.00, 0.65, 0.00],
-    'grey': [0.75, 0.75, 0.75],
-    'black': [0., 0., 0.],
+    "pink": [1.00, 0.75, 0.80],
+    "skin": [0.96, 0.75, 0.69],
+    "purple": [0.63, 0.13, 0.94],
+    "red": [1.0, 0.0, 0.0],
+    "green": [0.0, 1.0, 0.0],
+    "yellow": [1.0, 1.0, 0],
+    "brown": [1.00, 0.25, 0.25],
+    "blue": [0.0, 0.0, 1.0],
+    "white": [1.0, 1.0, 1.0],
+    "orange": [1.00, 0.65, 0.00],
+    "grey": [0.75, 0.75, 0.75],
+    "black": [0.0, 0.0, 0.0],
 }

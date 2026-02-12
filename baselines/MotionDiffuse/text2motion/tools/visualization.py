@@ -20,7 +20,9 @@ from utils.motion_process import recover_from_ric
 def plot_t2m(data, result_path, npy_path, caption):
     joint = recover_from_ric(torch.from_numpy(data).float(), opt.joints_num).numpy()
     joint = motion_temporal_filter(joint, sigma=1)
-    plot_3d_motion(result_path, paramUtil.t2m_x_kinematic_chain, joint, title=caption, fps=30)
+    plot_3d_motion(
+        result_path, paramUtil.t2m_x_kinematic_chain, joint, title=caption, fps=30
+    )
     if npy_path != "":
         np.save(npy_path, joint)
 
@@ -32,41 +34,56 @@ def build_models(opt):
         num_layers=opt.num_layers,
         latent_dim=opt.latent_dim,
         no_clip=opt.no_clip,
-        no_eff=opt.no_eff)
+        no_eff=opt.no_eff,
+    )
     return encoder
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument('--opt_path', type=str, help='Opt path')
-    parser.add_argument('--text', type=str, default="", help='Text description for motion generation')
-    parser.add_argument('--motion_length', type=int, default=60, help='Number of frames for motion generation')
-    parser.add_argument('--result_path', type=str, default="test_sample.gif", help='Path to save generation result')
-    parser.add_argument('--npy_path', type=str, default="", help='Path to save 3D keypoints sequence')
-    parser.add_argument('--gpu_id', type=int, default=-1, help="which gpu to use")
+    parser.add_argument("--opt_path", type=str, help="Opt path")
+    parser.add_argument(
+        "--text", type=str, default="", help="Text description for motion generation"
+    )
+    parser.add_argument(
+        "--motion_length",
+        type=int,
+        default=60,
+        help="Number of frames for motion generation",
+    )
+    parser.add_argument(
+        "--result_path",
+        type=str,
+        default="test_sample.gif",
+        help="Path to save generation result",
+    )
+    parser.add_argument(
+        "--npy_path", type=str, default="", help="Path to save 3D keypoints sequence"
+    )
+    parser.add_argument("--gpu_id", type=int, default=-1, help="which gpu to use")
     args = parser.parse_args()
-    
-    device = torch.device('cuda:%d' % args.gpu_id if args.gpu_id != -1 else 'cpu')
+
+    device = torch.device("cuda:%d" % args.gpu_id if args.gpu_id != -1 else "cpu")
     opt = get_opt(args.opt_path, device)
     opt.do_denoise = True
 
     # assert opt.dataset_name == "t2m"
     # assert args.motion_length <= 196
-    opt.data_root = './dataset/HumanML3D-X'
-    opt.motion_dir = pjoin(opt.data_root, 'new_joint_vecs')
-    opt.text_dir = pjoin(opt.data_root, 'texts')
+    opt.data_root = "./dataset/HumanML3D-X"
+    opt.motion_dir = pjoin(opt.data_root, "new_joint_vecs")
+    opt.text_dir = pjoin(opt.data_root, "texts")
     opt.joints_num = 52
     opt.dim_pose = 623
     dim_word = 300
     dim_pos_ohot = len(POS_enumerator)
     num_classes = 200 // opt.unit_length
 
-    mean = np.load(pjoin(opt.meta_dir, 'mean.npy'))
-    std = np.load(pjoin(opt.meta_dir, 'std.npy'))
+    mean = np.load(pjoin(opt.meta_dir, "mean.npy"))
+    std = np.load(pjoin(opt.meta_dir, "std.npy"))
 
     encoder = build_models(opt).to(device)
     trainer = DDPMTrainer(opt, encoder)
-    trainer.load(pjoin(opt.model_dir, opt.which_epoch + '.tar'))
+    trainer.load(pjoin(opt.model_dir, opt.which_epoch + ".tar"))
 
     trainer.eval_mode()
     trainer.to(opt.device)

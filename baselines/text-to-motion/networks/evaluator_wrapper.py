@@ -2,25 +2,43 @@ from networks.modules import *
 from utils.word_vectorizer import POS_enumerator
 from os.path import join as pjoin
 
+
 def build_models(opt):
-    movement_enc = MovementConvEncoder(opt.dim_pose-4, opt.dim_movement_enc_hidden, opt.dim_movement_latent)
-    text_enc = TextEncoderBiGRUCo(word_size=opt.dim_word,
-                                  pos_size=opt.dim_pos_ohot,
-                                  hidden_size=opt.dim_text_hidden,
-                                  output_size=opt.dim_coemb_hidden,
-                                  device=opt.device)
+    movement_enc = MovementConvEncoder(
+        opt.dim_pose - 4, opt.dim_movement_enc_hidden, opt.dim_movement_latent
+    )
+    text_enc = TextEncoderBiGRUCo(
+        word_size=opt.dim_word,
+        pos_size=opt.dim_pos_ohot,
+        hidden_size=opt.dim_text_hidden,
+        output_size=opt.dim_coemb_hidden,
+        device=opt.device,
+    )
 
-    motion_enc = MotionEncoderBiGRUCo(input_size=opt.dim_movement_latent,
-                                      hidden_size=opt.dim_motion_hidden,
-                                      output_size=opt.dim_coemb_hidden,
-                                      device=opt.device)
+    motion_enc = MotionEncoderBiGRUCo(
+        input_size=opt.dim_movement_latent,
+        hidden_size=opt.dim_motion_hidden,
+        output_size=opt.dim_coemb_hidden,
+        device=opt.device,
+    )
 
-    checkpoint = torch.load(pjoin(opt.checkpoints_dir, opt.dataset_name, opt.text_mot_match_name, 'model', 'finest.tar'),
-                            map_location=opt.device)
-    movement_enc.load_state_dict(checkpoint['movement_encoder'])
-    text_enc.load_state_dict(checkpoint['text_encoder'])
-    motion_enc.load_state_dict(checkpoint['motion_encoder'])
-    print('Loading Evaluation Model Wrapper (Epoch %d) Completed!!' % (checkpoint['epoch']))
+    checkpoint = torch.load(
+        pjoin(
+            opt.checkpoints_dir,
+            opt.dataset_name,
+            opt.text_mot_match_name,
+            "model",
+            "finest.tar",
+        ),
+        map_location=opt.device,
+    )
+    movement_enc.load_state_dict(checkpoint["movement_encoder"])
+    text_enc.load_state_dict(checkpoint["text_encoder"])
+    motion_enc.load_state_dict(checkpoint["motion_encoder"])
+    print(
+        "Loading Evaluation Model Wrapper (Epoch %d) Completed!!"
+        % (checkpoint["epoch"])
+    )
     return text_enc, motion_enc, movement_enc
 
 
@@ -28,24 +46,26 @@ class EvaluatorModelWrapper(object):
 
     def __init__(self, opt):
 
-        if opt.dataset_name == 't2m':
+        if opt.dataset_name == "t2m":
             opt.dim_pose = 263
-        elif opt.dataset_name == 'kit':
+        elif opt.dataset_name == "kit":
             opt.dim_pose = 251
-        elif opt.dataset_name == 't2m-x':
+        elif opt.dataset_name == "t2m-x":
             opt.dim_pose = 623
         else:
-            raise KeyError('Dataset not Recognized!!!')
+            raise KeyError("Dataset not Recognized!!!")
 
         opt.dim_word = 300
-        opt.max_motion_length = 300 # 196
+        opt.max_motion_length = 300  # 196
         opt.dim_pos_ohot = len(POS_enumerator)
         opt.dim_motion_hidden = 1024
         opt.max_text_len = 20
         opt.dim_text_hidden = 512
         opt.dim_coemb_hidden = 512
 
-        self.text_encoder, self.motion_encoder, self.movement_encoder = build_models(opt)
+        self.text_encoder, self.motion_encoder, self.movement_encoder = build_models(
+            opt
+        )
         self.opt = opt
         self.device = opt.device
 
@@ -68,12 +88,12 @@ class EvaluatorModelWrapper(object):
             motions = motions[align_idx]
             m_lens = m_lens[align_idx]
 
-            '''Movement Encoding'''
+            """Movement Encoding"""
             movements = self.movement_encoder(motions[..., :-4]).detach()
             m_lens = m_lens // self.opt.unit_length
             motion_embedding = self.motion_encoder(movements, m_lens)
 
-            '''Text Encoding'''
+            """Text Encoding"""
             text_embedding = self.text_encoder(word_embs, pos_ohot, cap_lens)
             text_embedding = text_embedding[align_idx]
         return text_embedding, motion_embedding
@@ -87,7 +107,7 @@ class EvaluatorModelWrapper(object):
             motions = motions[align_idx]
             m_lens = m_lens[align_idx]
 
-            '''Movement Encoding'''
+            """Movement Encoding"""
             movements = self.movement_encoder(motions[..., :-4]).detach()
             m_lens = m_lens // self.opt.unit_length
             motion_embedding = self.motion_encoder(movements, m_lens)

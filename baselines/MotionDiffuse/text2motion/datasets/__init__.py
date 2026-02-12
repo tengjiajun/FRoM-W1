@@ -3,9 +3,14 @@ from .evaluator import (
     EvaluationDataset,
     get_dataset_motion_loader,
     get_motion_loader,
-    EvaluatorModelWrapper)
+    EvaluatorModelWrapper,
+)
 from .dataloader import build_dataloader
 
 __all__ = [
-    'Text2MotionDatasetDist', 'EvaluationDataset', 'build_dataloader',
-    'get_dataset_motion_loader', 'get_motion_loader']
+    "Text2MotionDatasetDist",
+    "EvaluationDataset",
+    "build_dataloader",
+    "get_dataset_motion_loader",
+    "get_motion_loader",
+]

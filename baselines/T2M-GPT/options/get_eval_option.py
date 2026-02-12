@@ -5,9 +5,9 @@ from os.path import join as pjoin
 
 def is_float(numStr):
     flag = False
-    numStr = str(numStr).strip().lstrip('-').lstrip('+')
+    numStr = str(numStr).strip().lstrip("-").lstrip("+")
     try:
-        reg = re.compile(r'^[-+]?[0-9]+\.[0-9]+$')
+        reg = re.compile(r"^[-+]?[0-9]+\.[0-9]+$")
         res = reg.match(str(numStr))
         if res:
             flag = True
@@ -18,27 +18,29 @@ def is_float(numStr):
 
 def is_number(numStr):
     flag = False
-    numStr = str(numStr).strip().lstrip('-').lstrip('+')
+    numStr = str(numStr).strip().lstrip("-").lstrip("+")
     if str(numStr).isdigit():
         flag = True
     return flag
 
 
-def get_opt(opt_path, device, args = None):
+def get_opt(opt_path, device, args=None):
     opt = Namespace()
     opt_dict = vars(opt)
 
-    skip = ('-------------- End ----------------',
-            '------------ Options -------------',
-            '\n')
-    print('Reading', opt_path)
+    skip = (
+        "-------------- End ----------------",
+        "------------ Options -------------",
+        "\n",
+    )
+    print("Reading", opt_path)
     with open(opt_path) as f:
         for line in f:
             if line.strip() not in skip:
                 # print(line.strip())
-                key, value = line.strip().split(': ')
-                if value in ('True', 'False'):
-                    opt_dict[key] = (value == 'True')
+                key, value = line.strip().split(": ")
+                if value in ("True", "False"):
+                    opt_dict[key] = value == "True"
                 #     print(key, value)
                 elif is_float(value):
                     opt_dict[key] = float(value)
@@ -48,61 +50,61 @@ def get_opt(opt_path, device, args = None):
                     opt_dict[key] = str(value)
 
     # print(opt)
-    opt_dict['which_epoch'] = 'finest'
+    opt_dict["which_epoch"] = "finest"
     opt.save_root = pjoin(opt.checkpoints_dir, opt.dataset_name, opt.name)
-    opt.model_dir = pjoin(opt.save_root, 'model')
-    opt.meta_dir = pjoin(opt.save_root, 'meta')
+    opt.model_dir = pjoin(opt.save_root, "model")
+    opt.meta_dir = pjoin(opt.save_root, "meta")
 
     opt.dataset_name = args.dataname
 
-    if opt.dataset_name == 't2m':
-        opt.data_root = './dataset/HumanML3D/'
-        opt.motion_dir = pjoin(opt.data_root, 'new_joint_vecs')
-        opt.text_dir = pjoin(opt.data_root, 'texts')
+    if opt.dataset_name == "t2m":
+        opt.data_root = "./dataset/HumanML3D/"
+        opt.motion_dir = pjoin(opt.data_root, "new_joint_vecs")
+        opt.text_dir = pjoin(opt.data_root, "texts")
         opt.joints_num = 22
         opt.dim_pose = 263
         opt.max_motion_length = 196
         opt.max_motion_frame = 196
         opt.max_motion_token = 55
-    elif opt.dataset_name == 'kit':
-        opt.data_root = './dataset/KIT-ML/'
-        opt.motion_dir = pjoin(opt.data_root, 'new_joint_vecs')
-        opt.text_dir = pjoin(opt.data_root, 'texts')
+    elif opt.dataset_name == "kit":
+        opt.data_root = "./dataset/KIT-ML/"
+        opt.motion_dir = pjoin(opt.data_root, "new_joint_vecs")
+        opt.text_dir = pjoin(opt.data_root, "texts")
         opt.joints_num = 21
         opt.dim_pose = 251
         opt.max_motion_length = 196
         opt.max_motion_frame = 196
         opt.max_motion_token = 55
-    elif opt.dataset_name == 'humanml3d_x': # 'humanml3d_x':
-        opt.data_root = './dataset/HumanML3D-X'
-        opt.motion_dir = pjoin(opt.data_root, 'new_joint_vecs')
-        opt.text_dir = pjoin(opt.data_root, 'texts')
+    elif opt.dataset_name == "humanml3d_x":  # 'humanml3d_x':
+        opt.data_root = "./dataset/HumanML3D-X"
+        opt.motion_dir = pjoin(opt.data_root, "new_joint_vecs")
+        opt.text_dir = pjoin(opt.data_root, "texts")
         opt.joints_num = 52
         opt.dim_pose = 623
         opt.max_motion_length = 300
         opt.max_motion_frame = 300
         opt.max_motion_token = 83
-        opt.dataset_name = 'humanml3d_x'
-    elif opt.dataset_name == 'humanml3d_x_noise': # 'humanml3d_x':
-        opt.data_root = './dataset/HumanML3D-X-Noise'
-        opt.motion_dir = pjoin(opt.data_root, 'new_joint_vecs')
-        opt.text_dir = pjoin(opt.data_root, 'texts')
+        opt.dataset_name = "humanml3d_x"
+    elif opt.dataset_name == "humanml3d_x_noise":  # 'humanml3d_x':
+        opt.data_root = "./dataset/HumanML3D-X-Noise"
+        opt.motion_dir = pjoin(opt.data_root, "new_joint_vecs")
+        opt.text_dir = pjoin(opt.data_root, "texts")
         opt.joints_num = 52
         opt.dim_pose = 623
         opt.max_motion_length = 300
         opt.max_motion_frame = 300
         opt.max_motion_token = 83
-    elif opt.dataset_name == 'humanml3d_x_rephrase': # 'humanml3d_x':
-        opt.data_root = './dataset/HumanML3D-X-Rephrase'
-        opt.motion_dir = pjoin(opt.data_root, 'new_joint_vecs')
-        opt.text_dir = pjoin(opt.data_root, 'texts')
+    elif opt.dataset_name == "humanml3d_x_rephrase":  # 'humanml3d_x':
+        opt.data_root = "./dataset/HumanML3D-X-Rephrase"
+        opt.motion_dir = pjoin(opt.data_root, "new_joint_vecs")
+        opt.text_dir = pjoin(opt.data_root, "texts")
         opt.joints_num = 52
         opt.dim_pose = 623
         opt.max_motion_length = 300
         opt.max_motion_frame = 300
         opt.max_motion_token = 83
     else:
-        raise KeyError('Dataset not recognized')
+        raise KeyError("Dataset not recognized")
 
     opt.dim_word = 300
     opt.num_classes = 200 // opt.unit_length

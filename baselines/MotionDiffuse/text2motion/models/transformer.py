@@ -23,7 +23,9 @@ def timestep_embedding(timesteps, dim, max_period=10000):
     """
     half = dim // 2
     freqs = torch.exp(
-        -math.log(max_period) * torch.arange(start=0, end=half, dtype=torch.float32) / half
+        -math.log(max_period)
+        * torch.arange(start=0, end=half, dtype=torch.float32)
+        / half
     ).to(device=timesteps.device)
     args = timesteps[:, None].float() * freqs[None]
     embedding = torch.cat([torch.cos(args), torch.sin(args)], dim=-1)
@@ -97,7 +99,7 @@ class LinearTemporalSelfAttention(nn.Module):
         self.value = nn.Linear(latent_dim, latent_dim)
         self.dropout = nn.Dropout(dropout)
         self.proj_out = StylizationBlock(latent_dim, time_embed_dim, dropout)
-    
+
     def forward(self, x, emb, src_mask):
         """
         x: B, T, D
@@ -107,21 +109,23 @@ class LinearTemporalSelfAttention(nn.Module):
         # B, T, D
         query = self.query(self.norm(x))
         # B, T, D
-        key = (self.key(self.norm(x)) + (1 - src_mask) * -1000000)
+        key = self.key(self.norm(x)) + (1 - src_mask) * -1000000
         query = F.softmax(query.view(B, T, H, -1), dim=-1)
         key = F.softmax(key.view(B, T, H, -1), dim=1)
         # B, T, H, HD
         value = (self.value(self.norm(x)) * src_mask).view(B, T, H, -1)
         # B, H, HD, HD
-        attention = torch.einsum('bnhd,bnhl->bhdl', key, value)
-        y = torch.einsum('bnhd,bhdl->bnhl', query, attention).reshape(B, T, D)
+        attention = torch.einsum("bnhd,bnhl->bhdl", key, value)
+        y = torch.einsum("bnhd,bhdl->bnhl", query, attention).reshape(B, T, D)
         y = x + self.proj_out(y, emb)
         return y
 
 
 class LinearTemporalCrossAttention(nn.Module):
 
-    def __init__(self, seq_len, latent_dim, text_latent_dim, num_head, dropout, time_embed_dim):
+    def __init__(
+        self, seq_len, latent_dim, text_latent_dim, num_head, dropout, time_embed_dim
+    ):
         super().__init__()
         self.num_head = num_head
         self.norm = nn.LayerNorm(latent_dim)
@@ -131,7 +135,7 @@ class LinearTemporalCrossAttention(nn.Module):
         self.value = nn.Linear(text_latent_dim, latent_dim)
         self.dropout = nn.Dropout(dropout)
         self.proj_out = StylizationBlock(latent_dim, time_embed_dim, dropout)
-    
+
     def forward(self, x, xf, emb):
         """
         x: B, T, D
@@ -149,10 +153,11 @@ class LinearTemporalCrossAttention(nn.Module):
         # B, N, H, HD
         value = self.value(self.text_norm(xf)).view(B, N, H, -1)
         # B, H, HD, HD
-        attention = torch.einsum('bnhd,bnhl->bhdl', key, value)
-        y = torch.einsum('bnhd,bhdl->bnhl', query, attention).reshape(B, T, D)
+        attention = torch.einsum("bnhd,bnhl->bhdl", key, value)
+        y = torch.einsum("bnhd,bhdl->bnhl", query, attention).reshape(B, T, D)
         y = x + self.proj_out(y, emb)
         return y
+
 
 class FFN(nn.Module):
 
@@ -168,23 +173,27 @@ class FFN(nn.Module):
         y = self.linear2(self.dropout(self.activation(self.linear1(x))))
         y = x + self.proj_out(y, emb)
         return y
-    
+
 
 class LinearTemporalDiffusionTransformerDecoderLayer(nn.Module):
 
-    def __init__(self,
-                 seq_len=60,
-                 latent_dim=32,
-                 text_latent_dim=512,
-                 time_embed_dim=128,
-                 ffn_dim=256,
-                 num_head=4,
-                 dropout=0.1):
+    def __init__(
+        self,
+        seq_len=60,
+        latent_dim=32,
+        text_latent_dim=512,
+        time_embed_dim=128,
+        ffn_dim=256,
+        num_head=4,
+        dropout=0.1,
+    ):
         super().__init__()
         self.sa_block = LinearTemporalSelfAttention(
-            seq_len, latent_dim, num_head, dropout, time_embed_dim)
+            seq_len, latent_dim, num_head, dropout, time_embed_dim
+        )
         self.ca_block = LinearTemporalCrossAttention(
-            seq_len, latent_dim, text_latent_dim, num_head, dropout, time_embed_dim)
+            seq_len, latent_dim, text_latent_dim, num_head, dropout, time_embed_dim
+        )
         self.ffn = FFN(latent_dim, ffn_dim, dropout, time_embed_dim)
 
     def forward(self, x, xf, emb, src_mask):
@@ -192,6 +201,7 @@ class LinearTemporalDiffusionTransformerDecoderLayer(nn.Module):
         x = self.ca_block(x, xf, emb)
         x = self.ffn(x, emb)
         return x
+
 
 class TemporalSelfAttention(nn.Module):
 
@@ -204,7 +214,7 @@ class TemporalSelfAttention(nn.Module):
         self.value = nn.Linear(latent_dim, latent_dim)
         self.dropout = nn.Dropout(dropout)
         self.proj_out = StylizationBlock(latent_dim, time_embed_dim, dropout)
-    
+
     def forward(self, x, emb, src_mask):
         """
         x: B, T, D
@@ -218,17 +228,20 @@ class TemporalSelfAttention(nn.Module):
         query = query.view(B, T, H, -1)
         key = key.view(B, T, H, -1)
         # B, T, T, H
-        attention = torch.einsum('bnhd,bmhd->bnmh', query, key) / math.sqrt(D // H)
+        attention = torch.einsum("bnhd,bmhd->bnmh", query, key) / math.sqrt(D // H)
         attention = attention + (1 - src_mask.unsqueeze(-1)) * -100000
         weight = self.dropout(F.softmax(attention, dim=2))
         value = self.value(self.norm(x)).view(B, T, H, -1)
-        y = torch.einsum('bnmh,bmhd->bnhd', weight, value).reshape(B, T, D)
+        y = torch.einsum("bnmh,bmhd->bnhd", weight, value).reshape(B, T, D)
         y = x + self.proj_out(y, emb)
         return y
 
+
 class TemporalCrossAttention(nn.Module):
 
-    def __init__(self, seq_len, latent_dim, text_latent_dim, num_head, dropout, time_embed_dim):
+    def __init__(
+        self, seq_len, latent_dim, text_latent_dim, num_head, dropout, time_embed_dim
+    ):
         super().__init__()
         self.num_head = num_head
         self.norm = nn.LayerNorm(latent_dim)
@@ -238,7 +251,7 @@ class TemporalCrossAttention(nn.Module):
         self.value = nn.Linear(text_latent_dim, latent_dim)
         self.dropout = nn.Dropout(dropout)
         self.proj_out = StylizationBlock(latent_dim, time_embed_dim, dropout)
-    
+
     def forward(self, x, xf, emb):
         """
         x: B, T, D
@@ -254,28 +267,33 @@ class TemporalCrossAttention(nn.Module):
         query = query.view(B, T, H, -1)
         key = key.view(B, N, H, -1)
         # B, T, N, H
-        attention = torch.einsum('bnhd,bmhd->bnmh', query, key) / math.sqrt(D // H)
+        attention = torch.einsum("bnhd,bmhd->bnmh", query, key) / math.sqrt(D // H)
         weight = self.dropout(F.softmax(attention, dim=2))
         value = self.value(self.text_norm(xf)).view(B, N, H, -1)
-        y = torch.einsum('bnmh,bmhd->bnhd', weight, value).reshape(B, T, D)
+        y = torch.einsum("bnmh,bmhd->bnhd", weight, value).reshape(B, T, D)
         y = x + self.proj_out(y, emb)
         return y
 
+
 class TemporalDiffusionTransformerDecoderLayer(nn.Module):
 
-    def __init__(self,
-                 seq_len=60,
-                 latent_dim=32,
-                 text_latent_dim=512,
-                 time_embed_dim=128,
-                 ffn_dim=256,
-                 num_head=4,
-                 dropout=0.1):
+    def __init__(
+        self,
+        seq_len=60,
+        latent_dim=32,
+        text_latent_dim=512,
+        time_embed_dim=128,
+        ffn_dim=256,
+        num_head=4,
+        dropout=0.1,
+    ):
         super().__init__()
         self.sa_block = TemporalSelfAttention(
-            seq_len, latent_dim, num_head, dropout, time_embed_dim)
+            seq_len, latent_dim, num_head, dropout, time_embed_dim
+        )
         self.ca_block = TemporalCrossAttention(
-            seq_len, latent_dim, text_latent_dim, num_head, dropout, time_embed_dim)
+            seq_len, latent_dim, text_latent_dim, num_head, dropout, time_embed_dim
+        )
         self.ffn = FFN(latent_dim, ffn_dim, dropout, time_embed_dim)
 
     def forward(self, x, xf, emb, src_mask):
@@ -286,37 +304,39 @@ class TemporalDiffusionTransformerDecoderLayer(nn.Module):
 
 
 class MotionTransformer(nn.Module):
-    def __init__(self,
-                 input_feats,
-                 num_frames=240,
-                 latent_dim=512,
-                 ff_size=1024,
-                 num_layers=8,
-                 num_heads=8,
-                 dropout=0,
-                 activation="gelu", 
-                 num_text_layers=4,
-                 text_latent_dim=256,
-                 text_ff_size=2048,
-                 text_num_heads=4,
-                 no_clip=False,
-                 no_eff=False,
-                 **kargs):
+    def __init__(
+        self,
+        input_feats,
+        num_frames=240,
+        latent_dim=512,
+        ff_size=1024,
+        num_layers=8,
+        num_heads=8,
+        dropout=0,
+        activation="gelu",
+        num_text_layers=4,
+        text_latent_dim=256,
+        text_ff_size=2048,
+        text_num_heads=4,
+        no_clip=False,
+        no_eff=False,
+        **kargs
+    ):
         super().__init__()
-        
+
         self.num_frames = num_frames
         self.latent_dim = latent_dim
         self.ff_size = ff_size
         self.num_layers = num_layers
         self.num_heads = num_heads
         self.dropout = dropout
-        self.activation = activation  
+        self.activation = activation
         self.input_feats = input_feats
         self.time_embed_dim = latent_dim * 4
         self.sequence_embedding = nn.Parameter(torch.randn(num_frames, latent_dim))
 
         # Text Transformer
-        self.clip, _ = clip.load('ViT-B/32', "cpu")
+        self.clip, _ = clip.load("ViT-B/32", "cpu")
         if no_clip:
             self.clip.initialize_parameters()
         else:
@@ -330,14 +350,13 @@ class MotionTransformer(nn.Module):
             nhead=text_num_heads,
             dim_feedforward=text_ff_size,
             dropout=dropout,
-            activation=activation)
-        self.textTransEncoder = nn.TransformerEncoder(
-            textTransEncoderLayer,
-            num_layers=num_text_layers)
-        self.text_ln = nn.LayerNorm(text_latent_dim)
-        self.text_proj = nn.Sequential(
-            nn.Linear(text_latent_dim, self.time_embed_dim)
+            activation=activation,
         )
+        self.textTransEncoder = nn.TransformerEncoder(
+            textTransEncoderLayer, num_layers=num_text_layers
+        )
+        self.text_ln = nn.LayerNorm(text_latent_dim)
+        self.text_proj = nn.Sequential(nn.Linear(text_latent_dim, self.time_embed_dim))
 
         # Input Embedding
         self.joint_embed = nn.Linear(self.input_feats, self.latent_dim)
@@ -358,7 +377,7 @@ class MotionTransformer(nn.Module):
                         time_embed_dim=self.time_embed_dim,
                         ffn_dim=ff_size,
                         num_head=num_heads,
-                        dropout=dropout
+                        dropout=dropout,
                     )
                 )
             else:
@@ -370,17 +389,19 @@ class MotionTransformer(nn.Module):
                         time_embed_dim=self.time_embed_dim,
                         ffn_dim=ff_size,
                         num_head=num_heads,
-                        dropout=dropout
+                        dropout=dropout,
                     )
                 )
-        
+
         # Output Module
         self.out = zero_module(nn.Linear(self.latent_dim, self.input_feats))
-        
+
     def encode_text(self, text, device):
         with torch.no_grad():
             text = clip.tokenize(text, truncate=True).to(device)
-            x = self.clip.token_embedding(text).type(self.clip.dtype)  # [batch_size, n_ctx, d_model]
+            x = self.clip.token_embedding(text).type(
+                self.clip.dtype
+            )  # [batch_size, n_ctx, d_model]
 
             x = x + self.clip.positional_embedding.type(self.clip.dtype)
             x = x.permute(1, 0, 2)  # NLD -> LND
@@ -391,7 +412,9 @@ class MotionTransformer(nn.Module):
         x = self.text_pre_proj(x)
         xf_out = self.textTransEncoder(x)
         xf_out = self.text_ln(xf_out)
-        xf_proj = self.text_proj(xf_out[text.argmax(dim=-1), torch.arange(xf_out.shape[1])])
+        xf_proj = self.text_proj(
+            xf_out[text.argmax(dim=-1), torch.arange(xf_out.shape[1])]
+        )
         # B, T, D
         xf_out = xf_out.permute(1, 0, 2)
         return xf_proj, xf_out
@@ -411,7 +434,7 @@ class MotionTransformer(nn.Module):
         B, T = x.shape[0], x.shape[1]
         if text is not None and len(text) != B:
             index = x.device.index
-            text = text[index * B: index * B + B]
+            text = text[index * B : index * B + B]
         if xf_proj is None or xf_out is None:
             xf_proj, xf_out = self.encode_text(text, x.device)
 

@@ -22,22 +22,27 @@ from utils.get_opt import get_opt
 from models import MotionTransformer
 from .evaluator_models import *
 
+
 class EvaluationDataset(Dataset):
 
-    def __init__(self, opt, trainer, dataset, w_vectorizer, mm_num_samples, mm_num_repeats):
+    def __init__(
+        self, opt, trainer, dataset, w_vectorizer, mm_num_samples, mm_num_repeats
+    ):
         assert mm_num_samples < len(dataset)
         print(opt.model_dir)
 
-        dataloader = DataLoader(dataset, batch_size=1, num_workers=1, shuffle=False)  # NOTE(pli): shuffle=True before.
-        epoch, it = trainer.load(pjoin(opt.model_dir, opt.which_epoch + '.tar'))
+        dataloader = DataLoader(
+            dataset, batch_size=1, num_workers=1, shuffle=False
+        )  # NOTE(pli): shuffle=True before.
+        epoch, it = trainer.load(pjoin(opt.model_dir, opt.which_epoch + ".tar"))
 
         generated_motion = []
         # Pre-process all target captions
         mm_generated_motions = []
         mm_idxs = np.random.choice(len(dataset), mm_num_samples, replace=False)
         mm_idxs = np.sort(mm_idxs)
-        min_mov_length = 15 if opt.dataset_name == 't2mx' else 6
-        
+        min_mov_length = 15 if opt.dataset_name == "t2mx" else 6
+
         all_caption = []
         all_m_lens = []
         all_data = []
@@ -47,48 +52,62 @@ class EvaluationDataset(Dataset):
             for i, data in tqdm(enumerate(dataloader), desc="loading dataset"):
                 word_emb, pos_ohot, caption, cap_lens, motions, m_lens, tokens = data
                 all_data.append(data)
-                tokens = tokens[0].split('_')
-                
+                tokens = tokens[0].split("_")
+
                 mm_num_now = len(mm_generated_motions)
-                is_mm = True if ((mm_num_now < mm_num_samples) and (i == mm_idxs[mm_num_now])) else False
+                is_mm = (
+                    True
+                    if ((mm_num_now < mm_num_samples) and (i == mm_idxs[mm_num_now]))
+                    else False
+                )
                 repeat_times = mm_num_repeats if is_mm else 1
-                m_lens = max(m_lens // opt.unit_length * opt.unit_length, min_mov_length * opt.unit_length)
+                m_lens = max(
+                    m_lens // opt.unit_length * opt.unit_length,
+                    min_mov_length * opt.unit_length,
+                )
                 m_lens = min(m_lens, opt.max_motion_length)
-                
+
                 if isinstance(m_lens, int):
                     m_lens = torch.LongTensor([m_lens]).to(opt.device)
                 else:
                     m_lens = m_lens.to(opt.device)
-                    
+
                 for t in range(repeat_times):
                     all_m_lens.append(m_lens)
                     all_caption.extend(caption)
                 if is_mm:
                     mm_generated_motions.append(0)
-                    
+
         all_m_lens = torch.stack(all_m_lens)
-        
+
         # print ("* " * 30)
         # print (f"==> sample num: {len(all_m_lens)}")
         # print ("* " * 30)
-        
+
         # Generate all sequences
         with torch.no_grad():
             all_pred_motions = trainer.generate(all_caption, all_m_lens, opt.dim_pose)
-        
+
         cur_idx = 0
         mm_generated_motions = []
         with torch.no_grad():
-            print ("loading pred motions ...")
+            print("loading pred motions ...")
             for i, data_dummy in tqdm(enumerate(dataloader), desc="predicting dataset"):
                 data = all_data[i]
                 word_emb, pos_ohot, caption, cap_lens, motions, m_lens, tokens = data
-                tokens = tokens[0].split('_')
+                tokens = tokens[0].split("_")
                 mm_num_now = len(mm_generated_motions)
-                is_mm = True if ((mm_num_now < mm_num_samples) and (i == mm_idxs[mm_num_now])) else False
+                is_mm = (
+                    True
+                    if ((mm_num_now < mm_num_samples) and (i == mm_idxs[mm_num_now]))
+                    else False
+                )
                 repeat_times = mm_num_repeats if is_mm else 1
                 mm_motions = []
-                m_lens = max(m_lens // opt.unit_length * opt.unit_length, min_mov_length * opt.unit_length)
+                m_lens = max(
+                    m_lens // opt.unit_length * opt.unit_length,
+                    min_mov_length * opt.unit_length,
+                )
                 m_lens = min(m_lens, opt.max_motion_length)
                 if isinstance(m_lens, int):
                     m_lens = torch.LongTensor([m_lens]).to(opt.device)
@@ -96,41 +115,52 @@ class EvaluationDataset(Dataset):
                     m_lens = m_lens.to(opt.device)
                 for t in range(repeat_times):
                     m_len = m_lens[0].item()
-                    pred_motions = all_pred_motions[cur_idx][:m_lens[0].item()]
+                    pred_motions = all_pred_motions[cur_idx][: m_lens[0].item()]
                     assert pred_motions.shape[0] == m_lens[0].item()
                     cur_idx += 1
                     if t == 0:
-                        sub_dict = {'motion': pred_motions.cpu().numpy(),
-                                    'length': pred_motions.shape[0],
-                                    'caption': caption[0],
-                                    'cap_len': cap_lens[0].item(),
-                                    'tokens': tokens}
+                        sub_dict = {
+                            "motion": pred_motions.cpu().numpy(),
+                            "length": pred_motions.shape[0],
+                            "caption": caption[0],
+                            "cap_len": cap_lens[0].item(),
+                            "tokens": tokens,
+                        }
                         generated_motion.append(sub_dict)
 
                     if is_mm:
-                        mm_motions.append({
-                            'motion': pred_motions.cpu().numpy(),
-                            'length': m_lens[0].item()
-                        })
+                        mm_motions.append(
+                            {
+                                "motion": pred_motions.cpu().numpy(),
+                                "length": m_lens[0].item(),
+                            }
+                        )
                 if is_mm:
-                    mm_generated_motions.append({'caption': caption[0],
-                                                 'tokens': tokens,
-                                                 'cap_len': cap_lens[0].item(),
-                                                 'mm_motions': mm_motions})
+                    mm_generated_motions.append(
+                        {
+                            "caption": caption[0],
+                            "tokens": tokens,
+                            "cap_len": cap_lens[0].item(),
+                            "mm_motions": mm_motions,
+                        }
+                    )
         self.generated_motion = generated_motion
         self.mm_generated_motion = mm_generated_motions
         self.opt = opt
         self.w_vectorizer = w_vectorizer
 
-
     def __len__(self):
         return len(self.generated_motion)
 
-
     def __getitem__(self, item):
         data = self.generated_motion[item]
-        motion, m_length, caption, tokens = data['motion'], data['length'], data['caption'], data['tokens']
-        sent_len = data['cap_len']
+        motion, m_length, caption, tokens = (
+            data["motion"],
+            data["length"],
+            data["caption"],
+            data["tokens"],
+        )
+        sent_len = data["cap_len"]
         pos_one_hots = []
         word_embeddings = []
         for token in tokens:
@@ -141,13 +171,22 @@ class EvaluationDataset(Dataset):
         word_embeddings = np.concatenate(word_embeddings, axis=0)
 
         if m_length < self.opt.max_motion_length:
-            motion = np.concatenate([motion,
-                                     np.zeros((self.opt.max_motion_length - m_length, motion.shape[1]))
-                                     ], axis=0)
-        return word_embeddings, pos_one_hots, caption, sent_len, motion, m_length, '_'.join(tokens)
-
-
-
+            motion = np.concatenate(
+                [
+                    motion,
+                    np.zeros((self.opt.max_motion_length - m_length, motion.shape[1])),
+                ],
+                axis=0,
+            )
+        return (
+            word_embeddings,
+            pos_one_hots,
+            caption,
+            sent_len,
+            motion,
+            m_length,
+            "_".join(tokens),
+        )
 
 
 def collate_fn(batch):
@@ -155,59 +194,73 @@ def collate_fn(batch):
     return default_collate(batch)
 
 
-'''For use of training text motion matching model, and evaluations'''
+"""For use of training text motion matching model, and evaluations"""
+
+
 class Text2MotionDatasetV2(Dataset):
     def __init__(self, opt, mean, std, split_file, w_vectorizer):
         self.opt = opt
         self.w_vectorizer = w_vectorizer
-        self.max_length = 28 # 30 before.
+        self.max_length = 28  # 30 before.
         self.pointer = 0
         self.max_motion_length = opt.max_motion_length
-        min_motion_len = 60 if self.opt.dataset_name =='t2mx' else 24
+        min_motion_len = 60 if self.opt.dataset_name == "t2mx" else 24
 
         data_dict = {}
         id_list = []
-        with cs.open(split_file, 'r') as f:
+        with cs.open(split_file, "r") as f:
             for line in f.readlines():
                 id_list.append(line.strip())
 
         new_name_list = []
         length_list = []
-        print ("Loading Text2MotionDatasetV2 ...")
+        print("Loading Text2MotionDatasetV2 ...")
         for name in tqdm(id_list):
             try:
-                motion = np.load(pjoin(opt.motion_dir, name + '.npy'))
+                motion = np.load(pjoin(opt.motion_dir, name + ".npy"))
                 if (len(motion)) < min_motion_len or (len(motion) >= 300):
                     continue
                 text_data = []
                 flag = False
-                with cs.open(pjoin(opt.text_dir, name + '.txt')) as f:
+                with cs.open(pjoin(opt.text_dir, name + ".txt")) as f:
                     for line in f.readlines():
                         text_dict = {}
-                        line_split = line.strip().split('#')
+                        line_split = line.strip().split("#")
                         caption = line_split[0]
-                        tokens = line_split[1].split(' ')
+                        tokens = line_split[1].split(" ")
                         f_tag = float(line_split[2])
                         to_tag = float(line_split[3])
                         f_tag = 0.0 if np.isnan(f_tag) else f_tag
                         to_tag = 0.0 if np.isnan(to_tag) else to_tag
 
-                        text_dict['caption'] = caption
-                        text_dict['tokens'] = tokens
+                        text_dict["caption"] = caption
+                        text_dict["tokens"] = tokens
                         if f_tag == 0.0 and to_tag == 0.0:
                             flag = True
                             text_data.append(text_dict)
                         else:
                             try:
-                                n_motion = motion[int(f_tag*30) : int(to_tag*30)]
-                                if (len(n_motion)) < min_motion_len or (len(n_motion) >= 300):
+                                n_motion = motion[int(f_tag * 30) : int(to_tag * 30)]
+                                if (len(n_motion)) < min_motion_len or (
+                                    len(n_motion) >= 300
+                                ):
                                     continue
-                                new_name = random.choice('ABCDEFGHIJKLMNOPQRSTUVW') + '_' + name
+                                new_name = (
+                                    random.choice("ABCDEFGHIJKLMNOPQRSTUVW")
+                                    + "_"
+                                    + name
+                                )
                                 while new_name in data_dict:
-                                    new_name = random.choice('ABCDEFGHIJKLMNOPQRSTUVW') + '_' + name
-                                data_dict[new_name] = {'motion': n_motion,
-                                                       'length': len(n_motion),
-                                                       'text':[text_dict]}
+                                    new_name = (
+                                        random.choice("ABCDEFGHIJKLMNOPQRSTUVW")
+                                        + "_"
+                                        + name
+                                    )
+                                data_dict[new_name] = {
+                                    "motion": n_motion,
+                                    "length": len(n_motion),
+                                    "text": [text_dict],
+                                }
                                 new_name_list.append(new_name)
                                 length_list.append(len(n_motion))
                             except:
@@ -216,15 +269,19 @@ class Text2MotionDatasetV2(Dataset):
                                 # break
 
                 if flag:
-                    data_dict[name] = {'motion': motion,
-                                       'length': len(motion),
-                                       'text': text_data}
+                    data_dict[name] = {
+                        "motion": motion,
+                        "length": len(motion),
+                        "text": text_data,
+                    }
                     new_name_list.append(name)
                     length_list.append(len(motion))
             except:
                 pass
 
-        name_list, length_list = zip(*sorted(zip(new_name_list, length_list), key=lambda x: x[1]))
+        name_list, length_list = zip(
+            *sorted(zip(new_name_list, length_list), key=lambda x: x[1])
+        )
 
         self.mean = mean
         self.std = std
@@ -236,7 +293,7 @@ class Text2MotionDatasetV2(Dataset):
     def reset_max_len(self, length):
         assert length <= self.max_motion_length
         self.pointer = np.searchsorted(self.length_arr, length)
-        print("Pointer Pointing at %d"%self.pointer)
+        print("Pointer Pointing at %d" % self.pointer)
         self.max_length = length
 
     def inv_transform(self, data):
@@ -248,20 +305,20 @@ class Text2MotionDatasetV2(Dataset):
     def __getitem__(self, item):
         idx = self.pointer + item
         data = self.data_dict[self.name_list[idx]]
-        motion, m_length, text_list = data['motion'], data['length'], data['text']
+        motion, m_length, text_list = data["motion"], data["length"], data["text"]
         # Randomly select a caption
         text_data = random.choice(text_list)
-        caption, tokens = text_data['caption'], text_data['tokens']
+        caption, tokens = text_data["caption"], text_data["tokens"]
 
         if len(tokens) < self.opt.max_text_len:
             # pad with "unk"
-            tokens = ['sos/OTHER'] + tokens + ['eos/OTHER']
+            tokens = ["sos/OTHER"] + tokens + ["eos/OTHER"]
             sent_len = len(tokens)
-            tokens = tokens + ['unk/OTHER'] * (self.opt.max_text_len + 2 - sent_len)
+            tokens = tokens + ["unk/OTHER"] * (self.opt.max_text_len + 2 - sent_len)
         else:
             # crop
-            tokens = tokens[:self.opt.max_text_len]
-            tokens = ['sos/OTHER'] + tokens + ['eos/OTHER']
+            tokens = tokens[: self.opt.max_text_len]
+            tokens = ["sos/OTHER"] + tokens + ["eos/OTHER"]
             sent_len = len(tokens)
         pos_one_hots = []
         word_embeddings = []
@@ -274,25 +331,37 @@ class Text2MotionDatasetV2(Dataset):
 
         # Crop the motions in to times of 4, and introduce small variations
         if self.opt.unit_length < 10:
-            coin2 = np.random.choice(['single', 'single', 'double'])
+            coin2 = np.random.choice(["single", "single", "double"])
         else:
-            coin2 = 'single'
+            coin2 = "single"
 
-        if coin2 == 'double':
+        if coin2 == "double":
             m_length = (m_length // self.opt.unit_length - 1) * self.opt.unit_length
-        elif coin2 == 'single':
+        elif coin2 == "single":
             m_length = (m_length // self.opt.unit_length) * self.opt.unit_length
         idx = random.randint(0, len(motion) - m_length)
-        motion = motion[idx:idx+m_length]
+        motion = motion[idx : idx + m_length]
 
         "Z Normalization"
         motion = (motion - self.mean) / self.std
 
         if m_length < self.max_motion_length:
-            motion = np.concatenate([motion,
-                                     np.zeros((self.max_motion_length - m_length, motion.shape[1]))
-                                     ], axis=0)
-        return word_embeddings, pos_one_hots, caption, sent_len, motion, m_length, '_'.join(tokens)
+            motion = np.concatenate(
+                [
+                    motion,
+                    np.zeros((self.max_motion_length - m_length, motion.shape[1])),
+                ],
+                axis=0,
+            )
+        return (
+            word_embeddings,
+            pos_one_hots,
+            caption,
+            sent_len,
+            motion,
+            m_length,
+            "_".join(tokens),
+        )
 
 
 class Text2MotionDatasetV2Dist(data.Dataset):
@@ -303,10 +372,10 @@ class Text2MotionDatasetV2Dist(data.Dataset):
         self.max_length = 28
         self.pointer = 0
         self.max_motion_length = opt.max_motion_length
-        min_motion_len = 60 if 't2m' in self.opt.dataset_name else 24
+        min_motion_len = 60 if "t2m" in self.opt.dataset_name else 24
 
         id_list = []
-        with cs.open(split_file, 'r') as f:
+        with cs.open(split_file, "r") as f:
             for line in f.readlines():
                 id_list.append(line.strip())
 
@@ -316,7 +385,9 @@ class Text2MotionDatasetV2Dist(data.Dataset):
         )
 
         # 排序
-        self.name_list, self.length_list = zip(*sorted(zip(self.name_list, self.length_list), key=lambda x: x[1]))
+        self.name_list, self.length_list = zip(
+            *sorted(zip(self.name_list, self.length_list), key=lambda x: x[1])
+        )
 
         self.mean = mean
         self.std = std
@@ -327,9 +398,9 @@ class Text2MotionDatasetV2Dist(data.Dataset):
         """加载单个数据项的函数"""
         name, motion_dir, text_dir, min_motion_len = args
         try:
-            motion_path = pjoin(motion_dir, name + '.npy')
-            text_path = pjoin(text_dir, name + '.txt')
-            
+            motion_path = pjoin(motion_dir, name + ".npy")
+            text_path = pjoin(text_dir, name + ".txt")
+
             if not Path(motion_path).exists() or not Path(text_path).exists():
                 return None
 
@@ -343,37 +414,43 @@ class Text2MotionDatasetV2Dist(data.Dataset):
             data_dict = {}
             flag = False
             name_set = set()
-            with cs.open(text_path, 'r') as f:
+            with cs.open(text_path, "r") as f:
                 for line in f.readlines():
                     text_dict = {}
-                    line_split = line.strip().split('#')
+                    line_split = line.strip().split("#")
                     caption = line_split[0]
-                    tokens = line_split[1].split(' ')
+                    tokens = line_split[1].split(" ")
                     f_tag = float(line_split[2])
                     to_tag = float(line_split[3])
                     f_tag = 0.0 if np.isnan(f_tag) else f_tag
                     to_tag = 0.0 if np.isnan(to_tag) else to_tag
 
-                    text_dict['caption'] = caption
-                    text_dict['tokens'] = tokens
-                    
+                    text_dict["caption"] = caption
+                    text_dict["tokens"] = tokens
+
                     if f_tag == 0.0 and to_tag == 0.0:
                         flag = True
                         text_data.append(text_dict)
                     else:
                         try:
-                            n_motion = motion[int(f_tag*30) : int(to_tag*30)]
+                            n_motion = motion[int(f_tag * 30) : int(to_tag * 30)]
                             if len(n_motion) < min_motion_len or len(n_motion) >= 300:
                                 continue
-                            new_name = random.choice('ABCDEFGHIJKLMNOPQRSTUVW') + '_' + name
+                            new_name = (
+                                random.choice("ABCDEFGHIJKLMNOPQRSTUVW") + "_" + name
+                            )
                             while new_name in name_set:
-                                new_name = random.choice('ABCDEFGHIJKLMNOPQRSTUVW') + '_' + name
+                                new_name = (
+                                    random.choice("ABCDEFGHIJKLMNOPQRSTUVW")
+                                    + "_"
+                                    + name
+                                )
                             name_set.add(new_name)
-                            
+
                             data_dict[new_name] = {
-                                'motion': n_motion,
-                                'length': len(n_motion),
-                                'text': [text_dict]
+                                "motion": n_motion,
+                                "length": len(n_motion),
+                                "text": [text_dict],
                             }
                             new_name_list.append(new_name)
                             length_list.append(len(n_motion))
@@ -383,9 +460,9 @@ class Text2MotionDatasetV2Dist(data.Dataset):
 
             if flag:
                 data_dict[name] = {
-                    'motion': motion,
-                    'length': len(motion),
-                    'text': text_data
+                    "motion": motion,
+                    "length": len(motion),
+                    "text": text_data,
                 }
                 new_name_list.append(name)
                 length_list.append(len(motion))
@@ -401,34 +478,43 @@ class Text2MotionDatasetV2Dist(data.Dataset):
         all_data_dict = {}
         all_name_list = []
         all_length_list = []
-        
-        num_threads = min(mp.cpu_count() * 2, len(id_list))  # I/O密集型，可以多用一些线程
-        
+
+        num_threads = min(
+            mp.cpu_count() * 2, len(id_list)
+        )  # I/O密集型，可以多用一些线程
+
         print(f"Using {num_threads} threads to load text-motion data...")
-        
+
         with ThreadPoolExecutor(max_workers=num_threads) as executor:
             # 提交所有任务
             future_to_name = {
-                executor.submit(self._load_single_item, (name, motion_dir, text_dir, min_motion_len)): name 
+                executor.submit(
+                    self._load_single_item, (name, motion_dir, text_dir, min_motion_len)
+                ): name
                 for name in id_list
             }
-            
+
             # 使用tqdm显示进度
             from tqdm import tqdm
-            for future in tqdm(as_completed(future_to_name), total=len(id_list), desc="Loading text-motion pairs"):
+
+            for future in tqdm(
+                as_completed(future_to_name),
+                total=len(id_list),
+                desc="Loading text-motion pairs",
+            ):
                 result = future.result()
                 if result is not None:
                     data_dict, name_list, length_list = result
                     all_data_dict.update(data_dict)
                     all_name_list.extend(name_list)
                     all_length_list.extend(length_list)
-        
+
         return all_data_dict, all_name_list, all_length_list
 
     def reset_max_len(self, length):
         assert length <= self.max_motion_length
         self.pointer = np.searchsorted(self.length_arr, length)
-        print("Pointer Pointing at %d"%self.pointer)
+        print("Pointer Pointing at %d" % self.pointer)
         self.max_length = length
 
     def inv_transform(self, data):
@@ -440,20 +526,20 @@ class Text2MotionDatasetV2Dist(data.Dataset):
     def __getitem__(self, item):
         idx = self.pointer + item
         data = self.data_dict[self.name_list[idx]]
-        motion, m_length, text_list = data['motion'], data['length'], data['text']
+        motion, m_length, text_list = data["motion"], data["length"], data["text"]
         # Randomly select a caption
         text_data = random.choice(text_list)
-        caption, tokens = text_data['caption'], text_data['tokens']
+        caption, tokens = text_data["caption"], text_data["tokens"]
 
         if len(tokens) < self.opt.max_text_len:
             # pad with "unk"
-            tokens = ['sos/OTHER'] + tokens + ['eos/OTHER']
+            tokens = ["sos/OTHER"] + tokens + ["eos/OTHER"]
             sent_len = len(tokens)
-            tokens = tokens + ['unk/OTHER'] * (self.opt.max_text_len + 2 - sent_len)
+            tokens = tokens + ["unk/OTHER"] * (self.opt.max_text_len + 2 - sent_len)
         else:
             # crop
-            tokens = tokens[:self.opt.max_text_len]
-            tokens = ['sos/OTHER'] + tokens + ['eos/OTHER']
+            tokens = tokens[: self.opt.max_text_len]
+            tokens = ["sos/OTHER"] + tokens + ["eos/OTHER"]
             sent_len = len(tokens)
         pos_one_hots = []
         word_embeddings = []
@@ -466,48 +552,66 @@ class Text2MotionDatasetV2Dist(data.Dataset):
 
         # Crop the motions in to times of 4, and introduce small variations
         if self.opt.unit_length < 10:
-            coin2 = np.random.choice(['single', 'single', 'double'])
+            coin2 = np.random.choice(["single", "single", "double"])
         else:
-            coin2 = 'single'
+            coin2 = "single"
 
-        if coin2 == 'double':
+        if coin2 == "double":
             m_length = (m_length // self.opt.unit_length - 1) * self.opt.unit_length
-        elif coin2 == 'single':
+        elif coin2 == "single":
             m_length = (m_length // self.opt.unit_length) * self.opt.unit_length
         idx = random.randint(0, len(motion) - m_length)
-        motion = motion[idx:idx+m_length]
+        motion = motion[idx : idx + m_length]
 
         "Z Normalization"
         motion = (motion - self.mean) / self.std
 
         if m_length < self.max_motion_length:
-            motion = np.concatenate([motion,
-                                     np.zeros((self.max_motion_length - m_length, motion.shape[1]))
-                                     ], axis=0)
+            motion = np.concatenate(
+                [
+                    motion,
+                    np.zeros((self.max_motion_length - m_length, motion.shape[1])),
+                ],
+                axis=0,
+            )
         # print(word_embeddings.shape, motion.shape)
         # print(tokens)
-        return word_embeddings, pos_one_hots, caption, sent_len, motion, m_length, '_'.join(tokens)
+        return (
+            word_embeddings,
+            pos_one_hots,
+            caption,
+            sent_len,
+            motion,
+            m_length,
+            "_".join(tokens),
+        )
 
 
 def get_dataset_motion_loader(opt_path, batch_size, device):
     opt = get_opt(opt_path, device)
 
     # Configurations of T2M dataset and KIT dataset is almost the same
-    if 't2m' in opt.dataset_name or opt.dataset_name == 'kit':
-        print('Loading dataset %s ...' % opt.dataset_name)
+    if "t2m" in opt.dataset_name or opt.dataset_name == "kit":
+        print("Loading dataset %s ..." % opt.dataset_name)
 
-        mean = np.load(pjoin(opt.meta_dir, 'mean.npy'))
-        std = np.load(pjoin(opt.meta_dir, 'std.npy'))
+        mean = np.load(pjoin(opt.meta_dir, "mean.npy"))
+        std = np.load(pjoin(opt.meta_dir, "std.npy"))
 
-        w_vectorizer = WordVectorizer('./data/glove', 'our_vab')
-        split_file = pjoin(opt.data_root, 'test.txt')
+        w_vectorizer = WordVectorizer("./data/glove", "our_vab")
+        split_file = pjoin(opt.data_root, "test.txt")
         dataset = Text2MotionDatasetV2Dist(opt, mean, std, split_file, w_vectorizer)
-        dataloader = DataLoader(dataset, batch_size=batch_size, num_workers=4, drop_last=True,
-                                collate_fn=collate_fn, shuffle=True)
+        dataloader = DataLoader(
+            dataset,
+            batch_size=batch_size,
+            num_workers=4,
+            drop_last=True,
+            collate_fn=collate_fn,
+            shuffle=True,
+        )
     else:
-        raise KeyError('Dataset not Recognized !!')
+        raise KeyError("Dataset not Recognized !!")
 
-    print('Ground Truth Dataset Loading Completed!!!')
+    print("Ground Truth Dataset Loading Completed!!!")
     return dataloader, dataset
 
 
@@ -522,16 +626,22 @@ class MMGeneratedDataset(Dataset):
 
     def __getitem__(self, item):
         data = self.dataset[item]
-        mm_motions = data['mm_motions']
+        mm_motions = data["mm_motions"]
         m_lens = []
         motions = []
         for mm_motion in mm_motions:
-            m_lens.append(mm_motion['length'])
-            motion = mm_motion['motion']
+            m_lens.append(mm_motion["length"])
+            motion = mm_motion["motion"]
             if len(motion) < self.opt.max_motion_length:
-                motion = np.concatenate([motion,
-                                         np.zeros((self.opt.max_motion_length - len(motion), motion.shape[1]))
-                                         ], axis=0)
+                motion = np.concatenate(
+                    [
+                        motion,
+                        np.zeros(
+                            (self.opt.max_motion_length - len(motion), motion.shape[1])
+                        ),
+                    ],
+                    axis=0,
+                )
             motion = motion[None, :]
             motions.append(motion)
         m_lens = np.array(m_lens, dtype=np.int)
@@ -545,46 +655,66 @@ class MMGeneratedDataset(Dataset):
         return motions, m_lens
 
 
-
-def get_motion_loader(opt, batch_size, trainer, ground_truth_dataset, mm_num_samples, mm_num_repeats):
+def get_motion_loader(
+    opt, batch_size, trainer, ground_truth_dataset, mm_num_samples, mm_num_repeats
+):
 
     # Currently the configurations of two datasets are almost the same
-    if 't2m' in opt.dataset_name or opt.dataset_name == 'kit':
-        w_vectorizer = WordVectorizer('./data/glove', 'our_vab')
+    if "t2m" in opt.dataset_name or opt.dataset_name == "kit":
+        w_vectorizer = WordVectorizer("./data/glove", "our_vab")
     else:
-        raise KeyError('Dataset not recognized!!')
-    print('Generating %s ...' % opt.name)
+        raise KeyError("Dataset not recognized!!")
+    print("Generating %s ..." % opt.name)
 
-    dataset = EvaluationDataset(opt, trainer, ground_truth_dataset, w_vectorizer, mm_num_samples, mm_num_repeats)
+    dataset = EvaluationDataset(
+        opt, trainer, ground_truth_dataset, w_vectorizer, mm_num_samples, mm_num_repeats
+    )
     mm_dataset = MMGeneratedDataset(opt, dataset, w_vectorizer)
 
-    motion_loader = DataLoader(dataset, batch_size=batch_size, collate_fn=collate_fn, drop_last=True, num_workers=4)
+    motion_loader = DataLoader(
+        dataset,
+        batch_size=batch_size,
+        collate_fn=collate_fn,
+        drop_last=True,
+        num_workers=4,
+    )
     mm_motion_loader = DataLoader(mm_dataset, batch_size=1, num_workers=1)
 
-    print('Generated Dataset Loading Completed!!!')
+    print("Generated Dataset Loading Completed!!!")
 
     return motion_loader, mm_motion_loader
 
 
 def build_models(opt):
-    movement_enc = MovementConvEncoder(opt.dim_pose-4, opt.dim_movement_enc_hidden, opt.dim_movement_latent)
-    text_enc = TextEncoderBiGRUCo(word_size=opt.dim_word,
-                                  pos_size=opt.dim_pos_ohot,
-                                  hidden_size=opt.dim_text_hidden,
-                                  output_size=opt.dim_coemb_hidden,
-                                  device=opt.device)
+    movement_enc = MovementConvEncoder(
+        opt.dim_pose - 4, opt.dim_movement_enc_hidden, opt.dim_movement_latent
+    )
+    text_enc = TextEncoderBiGRUCo(
+        word_size=opt.dim_word,
+        pos_size=opt.dim_pos_ohot,
+        hidden_size=opt.dim_text_hidden,
+        output_size=opt.dim_coemb_hidden,
+        device=opt.device,
+    )
 
-    motion_enc = MotionEncoderBiGRUCo(input_size=opt.dim_movement_latent,
-                                      hidden_size=opt.dim_motion_hidden,
-                                      output_size=opt.dim_coemb_hidden,
-                                      device=opt.device)
+    motion_enc = MotionEncoderBiGRUCo(
+        input_size=opt.dim_movement_latent,
+        hidden_size=opt.dim_motion_hidden,
+        output_size=opt.dim_coemb_hidden,
+        device=opt.device,
+    )
 
-    checkpoint = torch.load(pjoin('checkpoints', opt.dataset_name, 'text_mot_match', 'model', 'finest.tar'),
-                            map_location=opt.device)
-    movement_enc.load_state_dict(checkpoint['movement_encoder'])
-    text_enc.load_state_dict(checkpoint['text_encoder'])
-    motion_enc.load_state_dict(checkpoint['motion_encoder'])
-    print('Loading Evaluation Model Wrapper (Epoch %d) Completed!!' % (checkpoint['epoch']))
+    checkpoint = torch.load(
+        pjoin("checkpoints", opt.dataset_name, "text_mot_match", "model", "finest.tar"),
+        map_location=opt.device,
+    )
+    movement_enc.load_state_dict(checkpoint["movement_encoder"])
+    text_enc.load_state_dict(checkpoint["text_encoder"])
+    motion_enc.load_state_dict(checkpoint["motion_encoder"])
+    print(
+        "Loading Evaluation Model Wrapper (Epoch %d) Completed!!"
+        % (checkpoint["epoch"])
+    )
     return text_enc, motion_enc, movement_enc
 
 
@@ -592,14 +722,14 @@ class EvaluatorModelWrapper(object):
 
     def __init__(self, opt):
 
-        if opt.dataset_name == 't2m':
+        if opt.dataset_name == "t2m":
             opt.dim_pose = 263
-        elif opt.dataset_name == 't2mx':
+        elif opt.dataset_name == "t2mx":
             opt.dim_pose = 623
         # elif opt.dataset_name == 'kit':
         #     opt.dim_pose = 251
         else:
-            raise KeyError('Dataset not Recognized!!!')
+            raise KeyError("Dataset not Recognized!!!")
 
         opt.dim_word = 300
         opt.max_motion_length = 300
@@ -609,7 +739,9 @@ class EvaluatorModelWrapper(object):
         opt.dim_text_hidden = 512
         opt.dim_coemb_hidden = 512
 
-        self.text_encoder, self.motion_encoder, self.movement_encoder = build_models(opt)
+        self.text_encoder, self.motion_encoder, self.movement_encoder = build_models(
+            opt
+        )
         self.opt = opt
         self.device = opt.device
 
@@ -632,12 +764,12 @@ class EvaluatorModelWrapper(object):
             motions = motions[align_idx]
             m_lens = m_lens[align_idx]
 
-            '''Movement Encoding'''
+            """Movement Encoding"""
             movements = self.movement_encoder(motions[..., :-4]).detach()
             m_lens = m_lens // self.opt.unit_length
             motion_embedding = self.motion_encoder(movements, m_lens)
 
-            '''Text Encoding'''
+            """Text Encoding"""
             text_embedding = self.text_encoder(word_embs, pos_ohot, cap_lens)
             text_embedding = text_embedding[align_idx]
         return text_embedding, motion_embedding
@@ -651,7 +783,7 @@ class EvaluatorModelWrapper(object):
             motions = motions[align_idx]
             m_lens = m_lens[align_idx]
 
-            '''Movement Encoding'''
+            """Movement Encoding"""
             movements = self.movement_encoder(motions[..., :-4]).detach()
             m_lens = m_lens // self.opt.unit_length
             motion_embedding = self.motion_encoder(movements, m_lens)

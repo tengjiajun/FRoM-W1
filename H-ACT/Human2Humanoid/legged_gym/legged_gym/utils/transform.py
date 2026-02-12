@@ -1,4 +1,9 @@
-from pytorch3d.transforms import quaternion_apply, axis_angle_to_matrix, matrix_to_quaternion, quaternion_multiply
+from pytorch3d.transforms import (
+    quaternion_apply,
+    axis_angle_to_matrix,
+    matrix_to_quaternion,
+    quaternion_multiply,
+)
 
 
 def apply_rotation_to_quat_z(original_quat, rotation_angle):
@@ -14,6 +19,3 @@ def apply_rotation_to_quat_z(original_quat, rotation_angle):
 
     # rotated_quaternions = matrix_to_quaternion(rotated_quaternions_matrix)
     return rotated_quaternions
-
-
-

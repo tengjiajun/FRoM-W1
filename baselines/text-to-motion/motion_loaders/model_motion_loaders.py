@@ -22,16 +22,22 @@ class MMGeneratedDataset(Dataset):
 
     def __getitem__(self, item):
         data = self.dataset[item]
-        mm_motions = data['mm_motions']
+        mm_motions = data["mm_motions"]
         m_lens = []
         motions = []
         for mm_motion in mm_motions:
-            m_lens.append(mm_motion['length'])
-            motion = mm_motion['motion']
+            m_lens.append(mm_motion["length"])
+            motion = mm_motion["motion"]
             if len(motion) < self.opt.max_motion_length:
-                motion = np.concatenate([motion,
-                                         np.zeros((self.opt.max_motion_length - len(motion), motion.shape[1]))
-                                         ], axis=0)
+                motion = np.concatenate(
+                    [
+                        motion,
+                        np.zeros(
+                            (self.opt.max_motion_length - len(motion), motion.shape[1])
+                        ),
+                    ],
+                    axis=0,
+                )
             motion = motion[None, :]
             motions.append(motion)
         m_lens = np.array(m_lens, dtype=np.int)
@@ -45,27 +51,36 @@ class MMGeneratedDataset(Dataset):
         return motions, m_lens
 
 
-
-def get_motion_loader(opt_path, batch_size, ground_truth_dataset, mm_num_samples, mm_num_repeats, device):
+def get_motion_loader(
+    opt_path, batch_size, ground_truth_dataset, mm_num_samples, mm_num_repeats, device
+):
     opt = get_opt(opt_path, device)
 
     # Currently the configurations of two datasets are almost the same
-    if 't2m' in opt.dataset_name or opt.dataset_name == 'kit':
-        w_vectorizer = WordVectorizer('./glove', 'our_vab')
+    if "t2m" in opt.dataset_name or opt.dataset_name == "kit":
+        w_vectorizer = WordVectorizer("./glove", "our_vab")
     else:
-        raise KeyError('Dataset not recognized!!')
-    print('Generating %s ...' % opt.name)
+        raise KeyError("Dataset not recognized!!")
+    print("Generating %s ..." % opt.name)
 
-    if 'v6' in opt.name:
-        dataset = CompV6GeneratedDataset(opt, ground_truth_dataset, w_vectorizer, mm_num_samples, mm_num_repeats)
+    if "v6" in opt.name:
+        dataset = CompV6GeneratedDataset(
+            opt, ground_truth_dataset, w_vectorizer, mm_num_samples, mm_num_repeats
+        )
     else:
-        raise KeyError('Dataset not recognized!!')
+        raise KeyError("Dataset not recognized!!")
 
     mm_dataset = MMGeneratedDataset(opt, dataset, w_vectorizer)
 
-    motion_loader = DataLoader(dataset, batch_size=batch_size, collate_fn=collate_fn, drop_last=True, num_workers=4)
+    motion_loader = DataLoader(
+        dataset,
+        batch_size=batch_size,
+        collate_fn=collate_fn,
+        drop_last=True,
+        num_workers=4,
+    )
     mm_motion_loader = DataLoader(mm_dataset, batch_size=1, num_workers=1)
 
-    print('Generated Dataset Loading Completed!!!')
+    print("Generated Dataset Loading Completed!!!")
 
     return motion_loader, mm_motion_loader

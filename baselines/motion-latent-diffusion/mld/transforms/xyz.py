@@ -13,9 +13,9 @@ class XYZTransform(Transform):
         self.joints2jfeats = joints2jfeats
 
     def Datastruct(self, **kwargs):
-        return XYZDatastruct(_joints2jfeats=self.joints2jfeats,
-                             transforms=self,
-                             **kwargs)
+        return XYZDatastruct(
+            _joints2jfeats=self.joints2jfeats, transforms=self, **kwargs
+        )
 
     def __repr__(self):
         return "XYZTransform()"

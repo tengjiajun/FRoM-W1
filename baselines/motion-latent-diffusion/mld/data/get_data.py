@@ -22,18 +22,20 @@ def get_mean_std(phase, cfg, dataset_name):
 
     # todo: use different mean and val for phases
     name = "t2m" if dataset_name == "humanml3d" else dataset_name
-    assert name in ["t2m", "kit", 'humanml3d_x']
+    assert name in ["t2m", "kit", "humanml3d_x"]
     # if phase in ["train", "val", "test"]:
     if phase in ["val"]:
-        if name == 't2m':
-            data_root = pjoin(cfg.model.t2m_path, name, "Comp_v6_KLD01",
-                              "meta")
-        elif name == 'kit':
-            data_root = pjoin(cfg.model.t2m_path, name, "Comp_v6_KLD005",
-                              "meta")
-        elif name == 'humanml3d_x':
-            data_root = pjoin(cfg.model.t2m_path, name, "Dev_X_30FPS_Dist_Comp_v6_KLD01_BS1024",
-                              "meta")
+        if name == "t2m":
+            data_root = pjoin(cfg.model.t2m_path, name, "Comp_v6_KLD01", "meta")
+        elif name == "kit":
+            data_root = pjoin(cfg.model.t2m_path, name, "Comp_v6_KLD005", "meta")
+        elif name == "humanml3d_x":
+            data_root = pjoin(
+                cfg.model.t2m_path,
+                name,
+                "Dev_X_30FPS_Dist_Comp_v6_KLD01_BS1024",
+                "meta",
+            )
         else:
             raise ValueError("Only support t2m and kit")
         mean = np.load(pjoin(data_root, "mean.npy"))
@@ -48,7 +50,7 @@ def get_mean_std(phase, cfg, dataset_name):
 
 def get_WordVectorizer(cfg, phase, dataset_name):
     if phase not in ["text_only"]:
-        if dataset_name.lower() in ["humanml3d", "kit", 'humanml3d_x']:
+        if dataset_name.lower() in ["humanml3d", "kit", "humanml3d_x"]:
             return WordVectorizer(cfg.DATASET.WORD_VERTILIZER_PATH, "our_vab")
         else:
             raise ValueError("Only support WordVectorizer for HumanML3D")
@@ -57,9 +59,9 @@ def get_WordVectorizer(cfg, phase, dataset_name):
 
 
 def get_collate_fn(name, phase="train"):
-    if name.lower() in ["humanml3d", "kit", 'humanml3d_x']:
+    if name.lower() in ["humanml3d", "kit", "humanml3d_x"]:
         return mld_collate
-    elif name.lower() in ["humanact12", 'uestc']:
+    elif name.lower() in ["humanact12", "uestc"]:
         return a2m_collate
     # else:
     #     return all_collate
@@ -74,9 +76,13 @@ dataset_module_map = {
     "kit": KitDataModule,
     "humanact12": Humanact12DataModule,
     "uestc": UestcDataModule,
-    'humanml3d_x': HumanML3DXDataModule
+    "humanml3d_x": HumanML3DXDataModule,
 }
-motion_subdir = {"humanml3d": "new_joint_vecs", "kit": "new_joint_vecs", 'humanml3d_x': 'new_joint_vecs'}
+motion_subdir = {
+    "humanml3d": "new_joint_vecs",
+    "kit": "new_joint_vecs",
+    "humanml3d_x": "new_joint_vecs",
+}
 
 
 def get_datasets(cfg, logger=None, phase="train"):
@@ -84,7 +90,7 @@ def get_datasets(cfg, logger=None, phase="train"):
     dataset_names = eval(f"cfg.{phase.upper()}.DATASETS")
     datasets = []
     for dataset_name in dataset_names:
-        if dataset_name.lower() in ["humanml3d", "kit", 'humanml3d_x']:
+        if dataset_name.lower() in ["humanml3d", "kit", "humanml3d_x"]:
             data_root = eval(f"cfg.DATASET.{dataset_name.upper()}.ROOT")
             # get mean and std corresponding to dataset
             mean, std = get_mean_std(phase, cfg, dataset_name)
@@ -110,11 +116,10 @@ def get_datasets(cfg, logger=None, phase="train"):
                 max_motion_length=cfg.DATASET.SAMPLER.MAX_LEN,
                 min_motion_length=cfg.DATASET.SAMPLER.MIN_LEN,
                 max_text_len=cfg.DATASET.SAMPLER.MAX_TEXT_LEN,
-                unit_length=eval(
-                    f"cfg.DATASET.{dataset_name.upper()}.UNIT_LEN"),
+                unit_length=eval(f"cfg.DATASET.{dataset_name.upper()}.UNIT_LEN"),
             )
             datasets.append(dataset)
-        elif dataset_name.lower() in ["humanact12", 'uestc']:
+        elif dataset_name.lower() in ["humanact12", "uestc"]:
             # get collect_fn
             collate_fn = get_collate_fn(dataset_name, phase)
             # get dataset module
@@ -131,10 +136,10 @@ def get_datasets(cfg, logger=None, phase="train"):
                 pose_rep=cfg.DATASET.HUMANACT12.POSE_REP,
                 max_len=cfg.DATASET.SAMPLER.MAX_LEN,
                 min_len=cfg.DATASET.SAMPLER.MIN_LEN,
-                num_seq_max=cfg.DATASET.SAMPLER.MAX_SQE
-                if not cfg.DEBUG else 100,
+                num_seq_max=cfg.DATASET.SAMPLER.MAX_SQE if not cfg.DEBUG else 100,
                 glob=cfg.DATASET.HUMANACT12.GLOB,
-                translation=cfg.DATASET.HUMANACT12.TRANSLATION)
+                translation=cfg.DATASET.HUMANACT12.TRANSLATION,
+            )
             cfg.DATASET.NCLASSES = dataset.nclasses
             datasets.append(dataset)
         elif dataset_name.lower() in ["amass"]:

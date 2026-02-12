@@ -22,11 +22,12 @@ def build_models(opt, dim_pose):
         num_layers=opt.num_layers,
         latent_dim=opt.latent_dim,
         no_clip=opt.no_clip,
-        no_eff=opt.no_eff)
+        no_eff=opt.no_eff,
+    )
     return encoder
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     parser = TrainCompOptions()
     opt = parser.parse()
     rank, world_size = get_dist_info()
@@ -35,8 +36,8 @@ if __name__ == '__main__':
     torch.autograd.set_detect_anomaly(True)
 
     opt.save_root = pjoin(opt.checkpoints_dir, opt.dataset_name, opt.name)
-    opt.model_dir = pjoin(opt.save_root, 'model')
-    opt.meta_dir = pjoin(opt.save_root, 'meta')
+    opt.model_dir = pjoin(opt.save_root, "model")
+    opt.meta_dir = pjoin(opt.save_root, "meta")
 
     if rank == 0:
         os.makedirs(opt.model_dir, exist_ok=True)
@@ -44,7 +45,7 @@ if __name__ == '__main__':
     if world_size > 1:
         dist.barrier()
 
-    if opt.dataset_name == 't2m':
+    if opt.dataset_name == "t2m":
         pass
         # opt.data_root = './data/HumanML3D'
         # opt.motion_dir = pjoin(opt.data_root, 'new_joint_vecs')
@@ -55,10 +56,10 @@ if __name__ == '__main__':
         # opt.max_motion_length = 196
         # dim_pose = 263
         # kinematic_chain = paramUtil.t2m_kinematic_chain
-    elif opt.dataset_name == 't2mx':
-        opt.data_root = './data/HumanML3D-X'
-        opt.motion_dir = pjoin(opt.data_root, 'new_joint_vecs')
-        opt.text_dir = pjoin(opt.data_root, 'texts')
+    elif opt.dataset_name == "t2mx":
+        opt.data_root = "./data/HumanML3D-X"
+        opt.motion_dir = pjoin(opt.data_root, "new_joint_vecs")
+        opt.text_dir = pjoin(opt.data_root, "texts")
         opt.joints_num = 52
         radius = 4
         fps = 30
@@ -77,13 +78,13 @@ if __name__ == '__main__':
     #     kinematic_chain = paramUtil.kit_kinematic_chain
 
     else:
-        raise KeyError('Dataset Does Not Exist')
+        raise KeyError("Dataset Does Not Exist")
 
     dim_word = 300
-    mean = np.load(pjoin(opt.data_root, 'Mean.npy'))
-    std = np.load(pjoin(opt.data_root, 'Std.npy'))
+    mean = np.load(pjoin(opt.data_root, "Mean.npy"))
+    std = np.load(pjoin(opt.data_root, "Std.npy"))
 
-    train_split_file = pjoin(opt.data_root, 'train.txt')
+    train_split_file = pjoin(opt.data_root, "train.txt")
 
     encoder = build_models(opt, dim_pose)
     if world_size > 1:
@@ -91,10 +92,10 @@ if __name__ == '__main__':
             encoder.cuda(),
             device_ids=[torch.cuda.current_device()],
             broadcast_buffers=False,
-            find_unused_parameters=False)
+            find_unused_parameters=False,
+        )
     elif opt.data_parallel:
-        encoder = MMDataParallel(
-            encoder.cuda(opt.gpu_id[0]), device_ids=opt.gpu_id)
+        encoder = MMDataParallel(encoder.cuda(opt.gpu_id[0]), device_ids=opt.gpu_id)
     else:
         encoder = encoder.cuda()
 

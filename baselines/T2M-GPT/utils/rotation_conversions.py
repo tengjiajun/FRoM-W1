@@ -7,7 +7,6 @@ from typing import Optional
 import torch
 import torch.nn.functional as F
 
-
 """
 The transformation matrices returned from the functions in this file assume
 the points on which the transformation will be applied are column vectors.
@@ -503,14 +502,15 @@ def matrix_to_rotation_6d(matrix: torch.Tensor) -> torch.Tensor:
     """
     return matrix[..., :2, :].clone().reshape(*matrix.size()[:-2], 6)
 
-def canonicalize_smplh(poses, trans = None):
+
+def canonicalize_smplh(poses, trans=None):
     bs, nframes, njoints = poses.shape[:3]
 
     global_orient = poses[:, :, 0]
 
     # first global rotations
     rot2d = matrix_to_axis_angle(global_orient[:, 0])
-    #rot2d[:, :2] = 0  # Remove the rotation along the vertical axis
+    # rot2d[:, :2] = 0  # Remove the rotation along the vertical axis
     rot2d = axis_angle_to_matrix(rot2d)
 
     # Rotate the global rotation to eliminate Z rotations
@@ -523,10 +523,9 @@ def canonicalize_smplh(poses, trans = None):
         vel = trans[:, 1:] - trans[:, :-1]
         # Turn the translation as well
         vel = torch.einsum("ikj,ilk->ilj", rot2d, vel)
-        trans = torch.cat((torch.zeros(bs, 1, 3, device=vel.device),
-                           torch.cumsum(vel, 1)), 1)
+        trans = torch.cat(
+            (torch.zeros(bs, 1, 3, device=vel.device), torch.cumsum(vel, 1)), 1
+        )
         return xc, trans
     else:
         return xc
-    
-    

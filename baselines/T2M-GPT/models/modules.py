@@ -2,14 +2,19 @@ import torch
 import torch.nn as nn
 from torch.nn.utils.rnn import pack_padded_sequence
 
+
 def init_weight(m):
-    if isinstance(m, nn.Conv1d) or isinstance(m, nn.Linear) or isinstance(m, nn.ConvTranspose1d):
+    if (
+        isinstance(m, nn.Conv1d)
+        or isinstance(m, nn.Linear)
+        or isinstance(m, nn.ConvTranspose1d)
+    ):
         nn.init.xavier_normal_(m.weight)
         # m.bias.data.fill_(0.01)
         if m.bias is not None:
             nn.init.constant_(m.bias, 0)
 
-            
+
 class MovementConvEncoder(nn.Module):
     def __init__(self, input_size, hidden_size, output_size):
         super(MovementConvEncoder, self).__init__()
@@ -32,7 +37,6 @@ class MovementConvEncoder(nn.Module):
         return self.out_net(outputs)
 
 
-
 class TextEncoderBiGRUCo(nn.Module):
     def __init__(self, word_size, pos_size, hidden_size, output_size, device):
         super(TextEncoderBiGRUCo, self).__init__()
@@ -40,19 +44,23 @@ class TextEncoderBiGRUCo(nn.Module):
 
         self.pos_emb = nn.Linear(pos_size, word_size)
         self.input_emb = nn.Linear(word_size, hidden_size)
-        self.gru = nn.GRU(hidden_size, hidden_size, batch_first=True, bidirectional=True)
+        self.gru = nn.GRU(
+            hidden_size, hidden_size, batch_first=True, bidirectional=True
+        )
         self.output_net = nn.Sequential(
             nn.Linear(hidden_size * 2, hidden_size),
             nn.LayerNorm(hidden_size),
             nn.LeakyReLU(0.2, inplace=True),
-            nn.Linear(hidden_size, output_size)
+            nn.Linear(hidden_size, output_size),
         )
 
         self.input_emb.apply(init_weight)
         self.pos_emb.apply(init_weight)
         self.output_net.apply(init_weight)
         self.hidden_size = hidden_size
-        self.hidden = nn.Parameter(torch.randn((2, 1, self.hidden_size), requires_grad=True))
+        self.hidden = nn.Parameter(
+            torch.randn((2, 1, self.hidden_size), requires_grad=True)
+        )
 
     # input(batch_size, seq_len, dim)
     def forward(self, word_embs, pos_onehot, cap_lens):
@@ -79,18 +87,22 @@ class MotionEncoderBiGRUCo(nn.Module):
         self.device = device
 
         self.input_emb = nn.Linear(input_size, hidden_size)
-        self.gru = nn.GRU(hidden_size, hidden_size, batch_first=True, bidirectional=True)
+        self.gru = nn.GRU(
+            hidden_size, hidden_size, batch_first=True, bidirectional=True
+        )
         self.output_net = nn.Sequential(
-            nn.Linear(hidden_size*2, hidden_size),
+            nn.Linear(hidden_size * 2, hidden_size),
             nn.LayerNorm(hidden_size),
             nn.LeakyReLU(0.2, inplace=True),
-            nn.Linear(hidden_size, output_size)
+            nn.Linear(hidden_size, output_size),
         )
 
         self.input_emb.apply(init_weight)
         self.output_net.apply(init_weight)
         self.hidden_size = hidden_size
-        self.hidden = nn.Parameter(torch.randn((2, 1, self.hidden_size), requires_grad=True))
+        self.hidden = nn.Parameter(
+            torch.randn((2, 1, self.hidden_size), requires_grad=True)
+        )
 
     # input(batch_size, seq_len, dim)
     def forward(self, inputs, m_lens):
@@ -100,7 +112,9 @@ class MotionEncoderBiGRUCo(nn.Module):
         hidden = self.hidden.repeat(1, num_samples, 1)
 
         cap_lens = m_lens.data.tolist()
-        emb = pack_padded_sequence(input_embs, cap_lens, batch_first=True, enforce_sorted=False)
+        emb = pack_padded_sequence(
+            input_embs, cap_lens, batch_first=True, enforce_sorted=False
+        )
 
         gru_seq, gru_last = self.gru(emb, hidden)
 

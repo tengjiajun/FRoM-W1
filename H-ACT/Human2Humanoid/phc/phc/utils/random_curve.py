@@ -3,21 +3,22 @@ import random
 from scipy.spatial.transform import Rotation as R
 import inspect
 
+
 class BaseConfig:
     def __init__(self) -> None:
-        """ Initializes all member classes recursively. Ignores all namse starting with '__' (buit-in methods)."""
+        """Initializes all member classes recursively. Ignores all namse starting with '__' (buit-in methods)."""
         self.init_member_classes(self)
-    
+
     @staticmethod
     def init_member_classes(obj):
         # iterate over all attributes names
         for key in dir(obj):
             # disregard builtin attributes
             # if key.startswith("__"):
-            if key=="__class__":
+            if key == "__class__":
                 continue
             # get the corresponding attribute object
-            var =  getattr(obj, key)
+            var = getattr(obj, key)
             # check if it the attribute is a class
             if inspect.isclass(var):
                 # instantate the class
@@ -30,8 +31,12 @@ class BaseConfig:
 
 def bezier_interp(p0, p1, p2, p3, t):
     """Cubic Bezier interpolation at time t"""
-    return ((1 - t) ** 3) * p0 + 3 * ((1 - t) ** 2) * t * p1 + \
-           3 * (1 - t) * (t ** 2) * p2 + (t ** 3) * p3
+    return (
+        ((1 - t) ** 3) * p0
+        + 3 * ((1 - t) ** 2) * t * p1
+        + 3 * (1 - t) * (t**2) * p2
+        + (t**3) * p3
+    )
 
 
 def interpolate_bezier(array_t: torch.Tensor, keyframes: list):
@@ -42,7 +47,10 @@ def interpolate_bezier(array_t: torch.Tensor, keyframes: list):
     # Sort and extract keyframe data
     keyframes = sorted(keyframes, key=lambda x: x[0])
     ratios = [kf[0] for kf in keyframes]
-    values = [torch.tensor(kf[1], dtype=torch.float32, device=array_t.device) for kf in keyframes]
+    values = [
+        torch.tensor(kf[1], dtype=torch.float32, device=array_t.device)
+        for kf in keyframes
+    ]
 
     frame_ratios = torch.linspace(0, 1, t_len, device=array_t.device)
 
@@ -64,6 +72,7 @@ def interpolate_bezier(array_t: torch.Tensor, keyframes: list):
 
     return out
 
+
 class RootStateConfig(BaseConfig):
     class PosConfig:
         vel_x_mean = 0
@@ -80,14 +89,15 @@ class RootStateConfig(BaseConfig):
 
         key_frame_num_range = [2, 5]
 
+
 class RootStateGenerator:
     def __init__(self, config: RootStateConfig):
         self.cfg = config
 
-    def __call__(self, t: int, device='cpu', dt=0.02):
+    def __call__(self, t: int, device="cpu", dt=0.02):
         return self.generate_random_root_state(t, device, dt)
 
-    def generate_random_root_state(self, t: int, device='cpu', dt=0.02):
+    def generate_random_root_state(self, t: int, device="cpu", dt=0.02):
         """
         Generates a random root state trajectory over t frames.
         Returns:
@@ -106,44 +116,56 @@ class RootStateGenerator:
         # Convert cumulative angles to quaternions
         angles_np = angles.cpu().numpy()
         if self.cfg.AngConfig.ang_type == "mat":
-            ang_np = R.from_euler('xyz', angles_np).as_matrix()
+            ang_np = R.from_euler("xyz", angles_np).as_matrix()
         elif self.cfg.AngConfig.ang_type == "quat":
-            ang_np = R.from_euler('xyz', angles_np).as_quat()
+            ang_np = R.from_euler("xyz", angles_np).as_quat()
         else:
-            ang_np = R.from_euler('xyz', angles_np).as_rotvec()
+            ang_np = R.from_euler("xyz", angles_np).as_rotvec()
         ang = torch.tensor(ang_np, dtype=torch.float32, device=device)
 
         return pos_xy, ang, vel_xy, ang_vel
-    
-    def generate_vel(self, t: int, device='cpu'):
+
+    def generate_vel(self, t: int, device="cpu"):
         """Generates a velocity curve using random Bezier keyframes"""
-        num_kf = random.randint(self.cfg.PosConfig.key_frame_num_range[0], self.cfg.PosConfig.key_frame_num_range[1])
+        num_kf = random.randint(
+            self.cfg.PosConfig.key_frame_num_range[0],
+            self.cfg.PosConfig.key_frame_num_range[1],
+        )
         ratios = sorted(torch.rand(num_kf).tolist())
         ratios[0], ratios[-1] = 0.0, 1.0  # ensure start and end
 
         kfs = []
         for r in ratios:
-            vel_x = random.gauss(self.cfg.PosConfig.vel_x_mean, self.cfg.PosConfig.vel_x_std)
-            vel_y = random.gauss(self.cfg.PosConfig.vel_y_mean, self.cfg.PosConfig.vel_y_std)
+            vel_x = random.gauss(
+                self.cfg.PosConfig.vel_x_mean, self.cfg.PosConfig.vel_x_std
+            )
+            vel_y = random.gauss(
+                self.cfg.PosConfig.vel_y_mean, self.cfg.PosConfig.vel_y_std
+            )
             kfs.append((r, [vel_x, vel_y, 0.0]))
 
         base = torch.zeros((t, 3), device=device)
         return interpolate_bezier(base, kfs)
 
-
-    def generate_ang(self, t: int, device='cpu'):
+    def generate_ang(self, t: int, device="cpu"):
         """Generates angular velocity (yaw-only) using random Bezier keyframes"""
-        num_kf = random.randint(self.cfg.AngConfig.key_frame_num_range[0], self.cfg.AngConfig.key_frame_num_range[1])
+        num_kf = random.randint(
+            self.cfg.AngConfig.key_frame_num_range[0],
+            self.cfg.AngConfig.key_frame_num_range[1],
+        )
         ratios = sorted(torch.rand(num_kf).tolist())
         ratios[0], ratios[-1] = 0.0, 1.0
 
         kfs = []
         for r in ratios:
-            yaw = random.gauss(self.cfg.AngConfig.ang_vel_yaw_mean, self.cfg.AngConfig.ang_vel_yaw_std)
+            yaw = random.gauss(
+                self.cfg.AngConfig.ang_vel_yaw_mean, self.cfg.AngConfig.ang_vel_yaw_std
+            )
             kfs.append((r, [0.0, 0.0, yaw]))
 
         base = torch.zeros((t, 3), device=device)
         return interpolate_bezier(base, kfs)
+
 
 # def plot_random_trajectory_with_arrows(t=120, device='cpu', arrow_interval=10):
 #     cfg = RootStateConfig()
