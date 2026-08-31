@@ -15,8 +15,19 @@ from mpl_toolkits.mplot3d import Axes3D
 SMPLX_OUTPUT_PATH = ""
 
 
+def load_feature_tensor(file_path):
+    arr = np.load(file_path, allow_pickle=True)
+    if not isinstance(arr, np.ndarray):
+        raise ValueError("feature file is not a numpy array")
+    if arr.dtype == object:
+        raise ValueError("feature file contains object payload, not 623D features")
+    if arr.ndim != 3 or arr.shape[0] != 1 or arr.shape[-1] != 623:
+        raise ValueError(f"expected shape (1, T, 623), got {arr.shape}")
+    return torch.from_numpy(arr[0])
+
+
 def process(file_path, out_path):
-    data = torch.from_numpy(np.load(file_path)[0])
+    data = load_feature_tensor(file_path)
     smplx_pos = feats2joints(data)
     smpl_dict = pos2smpl(smplx_pos)
     np.savez(SMPLX_OUTPUT_PATH, **smpl_dict)
@@ -44,7 +55,11 @@ if __name__ == "__main__":
             smplx_path = os.path.join("data/smplx", file.replace(".npy", ".npz"))
             out_path = os.path.join("data/output", file.replace(".npy", ".pkl"))
 
-            data = torch.from_numpy(np.load(src)[0])
+            try:
+                data = load_feature_tensor(src)
+            except ValueError as exc:
+                print(f"skip {file}: {exc}")
+                continue
             smplx_pos = feats2joints(data)
             smpl_dict = pos2smpl(smplx_pos)
             # smpl_dict = np.load("assets/data/smplx_output_new.npz")
@@ -52,7 +67,7 @@ if __name__ == "__main__":
             amass_data = load_amass_data(smplx_path)
 
             robot_data = process_data(
-                amass_data, "G1"
+                amass_data, "H1"
             )  # available robot: H1, G1, H121(H1 19dof and 2dof from wrist)
             hand_data = retarget_from_rotvec(
                 smpl_dict["poses"][:, 66:], hand_type="dex3"

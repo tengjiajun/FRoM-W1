@@ -72,3 +72,17 @@ datasets/*
 deps/*
 experiments/
 results/
+
+# Local retarget assets and generated motion artifacts
+H-ACT/retarget/.npz
+H-ACT/retarget/assets/beta/
+H-ACT/retarget/assets/meta/
+H-ACT/retarget/assets/robot/
+H-ACT/retarget/data/623/*
+H-ACT/retarget/data/alphapose/
+H-ACT/retarget/data/output/*
+H-ACT/retarget/data/smplx/*
+H-ACT/retarget/models/mano/
+H-ACT/retarget/models/smpl/
+H-ACT/retarget/tmp_fromw1_assets/
+tmp_fromw1_assets/
